@@ -44,6 +44,7 @@ We are building a focused, high-impact night-relief coordination app designed ar
 | [Product & UX Specification](docs/PRODUCT_SPEC.md) | Whole team | Finalized user flows, pin lifecycle, edge cases, privacy rules, and UI design guidelines |
 | [Architecture, Data Model & API](docs/ARCHITECTURE_AND_API.md) | Backend & Frontend | AWS Serverless architecture (SAM), Local Dev parity mode, DynamoDB schema, formulas, routing algorithm, and REST API contract |
 | [AI Prompts & Voice Pipeline](docs/AI_PROMPTS_AND_VOICE_FLOW.md) | Backend / AI | Amazon Transcribe Hinglish setup, Context-Aware Bedrock prompt, JSON validator/fallback rules, and 10 Indore Hinglish test cases |
+| [AWS Deployment Guide](docs/AWS_DEPLOY_GUIDE.md) | Backend / DevOps | Step-by-step AWS CLI, SAM deploy, Bedrock enablement, DynamoDB seeding, and AWS Amplify hosting |
 
 ---
 
