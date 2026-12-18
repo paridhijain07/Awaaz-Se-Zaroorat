@@ -1,9 +1,7 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  Flame,
   ThermometerSnowflake,
   Route,
-  ShieldCheck,
   RotateCcw,
   LogOut,
   PanelLeft,
@@ -11,7 +9,9 @@ import {
   Lock,
   Unlock,
   Cloud,
+  MoreHorizontal,
 } from "lucide-react";
+import BrandLogo from "./BrandLogo.jsx";
 
 export default function TopBar({
   volunteer,
@@ -32,152 +32,215 @@ export default function TopBar({
   onLogout,
   plannerActive,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDocClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [menuOpen]);
+
   return (
-    <header className="relative z-[1000] flex items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0B1120]/95 px-3 py-2.5 backdrop-blur-md sm:px-4">
-      {/* Brand + Sidebar Toggle */}
-      <div className="flex items-center gap-2 min-w-0">
+    <header className="relative z-[1000] flex h-14 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0C0E12]/92 px-3 backdrop-blur-xl sm:px-4">
+      {/* Left: Sidebar Toggle + Brand + Quiet Weather Pill */}
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
-          title={sidebarOpen ? "Hide Dispatch Feed" : "Show Tonight's Dispatch Feed"}
+          title={sidebarOpen ? "Hide dispatch panel" : "Open dispatch panel"}
           className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
             sidebarOpen
-              ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-              : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
+              ? "border-white/15 bg-white/[0.08] text-[#F4F1EA]"
+              : "border-white/[0.06] bg-transparent text-[#9B968D] hover:bg-white/[0.05] hover:text-[#F4F1EA]"
           }`}
         >
           <PanelLeft className="h-4 w-4" />
         </button>
 
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/25">
-          <Flame className="h-5 w-5 text-slate-950" strokeWidth={2.5} />
-        </div>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-sm font-extrabold tracking-tight text-white sm:text-base">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BrandLogo size={34} className="shrink-0" />
+          <div className="min-w-0 leading-tight">
+            <h1 className="font-serif-brand truncate text-[17px] font-medium text-[#F4F1EA]">
               Awaaz Se Zaroorat
             </h1>
-
-            {/* Interactive Live Weather / Cold-Wave Simulator Pill */}
-            <button
-              type="button"
-              onClick={onToggleColdWave}
-              title="Click to simulate a 4°C Cold Wave and see urgency priorities surge"
-              className={`hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition sm:inline-flex ${
-                coldWaveActive
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200 shadow-sm shadow-cyan-500/30"
-                  : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:border-sky-400"
-              }`}
-            >
-              <ThermometerSnowflake className="h-3 w-3" />
-              <span>Indore ·</span>
-              <span className="font-mono-num">{tempCelsius}°C</span>
-              <span className="text-[10px] opacity-80">
-                {coldWaveActive ? "· Cold Wave!" : weatherLive ? "· Live" : "· Sim 4°C"}
-              </span>
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-            <ShieldCheck className="h-3 w-3 text-emerald-400 shrink-0" />
-            <span className="truncate">Volunteer: {volunteer?.name}</span>
-            <button
-              type="button"
-              onClick={onOpenAwsStack}
-              title="View AWS Serverless Architecture & Privacy Safeguards"
-              className="hidden items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.2 font-mono-num text-[10px] font-bold uppercase text-sky-300 transition hover:bg-sky-500/20 md:inline-flex"
-            >
-              <Cloud className="h-2.5 w-2.5" /> AWS · {mode || "local"}
-            </button>
+            <div className="flex items-center gap-1.5 text-[11px] text-[#9B968D]">
+              <span>Indore</span>
+              <span className="opacity-40">·</span>
+              <button
+                type="button"
+                onClick={onToggleColdWave}
+                title="Click to simulate a 4°C cold wave"
+                className={`inline-flex items-center gap-1 transition hover:text-[#F4F1EA] ${
+                  coldWaveActive ? "font-semibold text-[#F4B678]" : ""
+                }`}
+              >
+                <ThermometerSnowflake className="h-3 w-3" />
+                <span className="font-mono-num">{tempCelsius}°C</span>
+                {coldWaveActive ? (
+                  <span>Cold Wave</span>
+                ) : weatherLive ? (
+                  <span className="opacity-70">Live</span>
+                ) : null}
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Live Quick Stats (Desktop XL) */}
-      <div className="hidden items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 xl:flex">
-        <div className="flex items-center gap-1.5 text-xs">
-          <span className="h-2 w-2 rounded-full bg-orange-500" />
-          <span className="font-mono-num font-bold text-white">{stats.open}</span>
-          <span className="text-slate-400">open</span>
+      {/* Center: Quiet Live Telemetry Dots (Desktop) */}
+      <div className="hidden items-center gap-4 text-xs text-[#9B968D] lg:flex">
+        <div className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#E89143]" />
+          <span className="font-mono-num font-semibold text-[#F4F1EA]">{stats.open}</span>
+          <span>open</span>
         </div>
-        <span className="h-3 w-px bg-slate-700" />
-        <div className="flex items-center gap-1.5 text-xs">
-          <span className="h-2 w-2 rounded-full bg-blue-500" />
-          <span className="font-mono-num font-bold text-white">{stats.claimed}</span>
-          <span className="text-slate-400">claimed</span>
+        <div className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#4D8DF6]" />
+          <span className="font-mono-num font-semibold text-[#F4F1EA]">{stats.claimed}</span>
+          <span>claimed</span>
         </div>
-        <span className="h-3 w-px bg-slate-700" />
-        <div className="flex items-center gap-1.5 text-xs">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          <span className="font-mono-num font-bold text-white">{stats.served}</span>
-          <span className="text-slate-400">served</span>
+        <div className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#3FB979]" />
+          <span className="font-mono-num font-semibold text-[#F4F1EA]">{stats.served}</span>
+          <span>served</span>
         </div>
       </div>
 
-      {/* Right Actions */}
-      <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
-        {/* Fog-of-Warmth Privacy Shield Toggle */}
-        <button
-          type="button"
-          onClick={onTogglePrivacyShield}
-          title={
-            privacyShield
-              ? "Fog of Warmth ON: Unclaimed spots show 300m area zones until claimed"
-              : "Fog of Warmth OFF: Showing exact landmarks for all spots"
-          }
-          className={`hidden h-10 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition md:inline-flex ${
-            privacyShield
-              ? "border-violet-400/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
-              : "border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
-          }`}
-        >
-          {privacyShield ? <Lock className="h-3.5 w-3.5 text-violet-300" /> : <Unlock className="h-3.5 w-3.5" />}
-          <span>{privacyShield ? "Privacy Shield" : "Exact View"}</span>
-        </button>
-
-        {/* Tonight's AI Dispatch Brief */}
+      {/* Right: Clean Primary Controls + Overflow Menu */}
+      <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={onOpenNightBrief}
-          title="Generate Tonight's Spoken Hindi Brief & WhatsApp Group Message"
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25 sm:text-sm"
+          className="hidden h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#E5E0D5] transition hover:border-white/15 hover:bg-white/[0.07] sm:inline-flex"
         >
-          <Megaphone className="h-4 w-4 text-emerald-300" />
-          <span className="hidden sm:inline">Tonight’s Brief</span>
+          <Megaphone className="h-3.5 w-3.5 text-[#9B968D]" />
+          <span>Night Brief</span>
         </button>
 
-        {/* My Trunk Tonight */}
         <button
           type="button"
           onClick={onOpenPlanner}
-          className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:px-3.5 sm:text-sm ${
+          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition ${
             plannerActive
-              ? "bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/25"
-              : "border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+              ? "bg-[#E89143] text-[#0C0E12]"
+              : "bg-[#F4F1EA] text-[#0C0E12] hover:bg-[#E89143]"
           }`}
         >
-          <Route className="h-4 w-4" />
-          <span className="hidden sm:inline">My Trunk Tonight</span>
-          <span className="sm:hidden">Trunk</span>
+          <Route className="h-3.5 w-3.5" />
+          <span>My Trunk</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onResetSeed}
-          title="Reset Indore Demo Pins"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/90 text-slate-400 transition hover:border-slate-600 hover:text-white"
-        >
-          <RotateCcw className="h-4 w-4" />
-        </button>
+        {/* Quiet Overflow Popover for Settings & Demo Controls */}
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="More options"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+              menuOpen
+                ? "border-white/20 bg-white/[0.08] text-[#F4F1EA]"
+                : "border-white/[0.08] bg-white/[0.03] text-[#9B968D] hover:text-[#F4F1EA]"
+            }`}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          title="Switch Volunteer"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/90 text-slate-400 transition hover:border-slate-600 hover:text-rose-300"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-11 z-[1200] w-60 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#13161C]/98 p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl">
+              <div className="px-3 py-2 text-[11px] text-[#9B968D]">
+                Signed in as <span className="font-semibold text-[#F4F1EA]">{volunteer?.name}</span>
+              </div>
+              <div className="my-1 h-px bg-white/[0.07]" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onTogglePrivacyShield();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {privacyShield ? (
+                    <Lock className="h-3.5 w-3.5 text-[#E89143]" />
+                  ) : (
+                    <Unlock className="h-3.5 w-3.5 text-[#9B968D]" />
+                  )}
+                  Fog of Warmth Privacy
+                </span>
+                <span className="font-mono-num text-[10px] uppercase text-[#9B968D]">
+                  {privacyShield ? "ON" : "OFF"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleColdWave();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ThermometerSnowflake className="h-3.5 w-3.5 text-[#9B968D]" />
+                  Simulate 4°C Cold Wave
+                </span>
+                <span className="font-mono-num text-[10px] uppercase text-[#9B968D]">
+                  {coldWaveActive ? "ON" : "OFF"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAwsStack();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Cloud className="h-3.5 w-3.5 text-[#9B968D]" />
+                  AWS Architecture
+                </span>
+                <span className="font-mono-num text-[10px] uppercase text-[#9B968D]">
+                  {mode || "local"}
+                </span>
+              </button>
+
+              <div className="my-1 h-px bg-white/[0.07]" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onResetSeed();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[#9B968D]" />
+                Reset Indore Demo Data
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onLogout();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#E05A47] hover:bg-white/[0.06]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Switch Volunteer
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

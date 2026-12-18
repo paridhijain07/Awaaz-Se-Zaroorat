@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Mic, Loader2, Sparkles, CheckCircle2, MapPin } from "lucide-react";
+import { Mic, Loader2, Sparkles, CheckCircle2, MapPin, Route, Megaphone } from "lucide-react";
 
 import * as api from "./api.js";
 import { fetchIndoreLiveWeather } from "./utils/weather.js";
@@ -319,7 +319,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B1120]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0C0E12]">
       <TopBar
         volunteer={volunteer}
         tempCelsius={effectiveTempC}
@@ -386,16 +386,16 @@ export default function App() {
 
         {/* Pick-on-Map Instruction Banner */}
         {pickLocationMode && (
-          <div className="absolute top-16 left-1/2 z-[1050] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-amber-400 bg-[#0F172A]/95 px-4 py-2.5 text-xs font-bold text-amber-200 shadow-2xl">
-            <MapPin className="h-4 w-4 text-amber-400" />
-            <span>Tap anywhere on the Indore map to drop the report pin</span>
+          <div className="absolute top-16 left-1/2 z-[1050] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#E89143]/50 bg-[#13161C]/95 px-4 py-2.5 text-xs font-medium text-[#F4F1EA] shadow-2xl backdrop-blur-xl">
+            <MapPin className="h-4 w-4 text-[#E89143]" />
+            <span>Tap anywhere on the Indore map to place the report pin</span>
             <button
               type="button"
               onClick={() => {
                 setPickLocationMode(false);
                 setVoiceModalOpen(true);
               }}
-              className="rounded-lg bg-amber-400 px-2.5 py-1 text-slate-950"
+              className="rounded-lg bg-[#E89143] px-2.5 py-1 text-xs font-semibold text-[#0C0E12]"
             >
               Done
             </button>
@@ -426,15 +426,15 @@ export default function App() {
 
         {/* Fire-and-Forget Async Voice Job Processing Banner */}
         {pendingJob && (
-          <div className="fixed bottom-24 left-1/2 z-[1100] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-amber-500/40 bg-[#0F172A]/95 px-4 py-3 text-xs text-amber-100 shadow-2xl backdrop-blur-md">
-            <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+          <div className="fixed bottom-24 left-1/2 z-[1100] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/[0.12] bg-[#13161C]/96 px-4 py-3 text-xs text-[#F4F1EA] shadow-2xl backdrop-blur-xl">
+            <Loader2 className="h-4 w-4 animate-spin text-[#E89143]" />
             <div>
-              <div className="font-bold text-white">
+              <div className="font-semibold text-[#F4F1EA]">
                 {pendingJob.status === "extracting"
-                  ? "Amazon Bedrock extracting needs & checking 300m pins..."
-                  : "Amazon Transcribe processing Hindi/Hinglish voice note..."}
+                  ? "Extracting needs & checking 300m nearby spots…"
+                  : "Transcribing Hindi / Hinglish voice note…"}
               </div>
-              <div className="text-[11px] text-slate-400">Fire-and-forget: keep browsing while it finishes</div>
+              <div className="text-[11px] text-[#847F76]">Keep browsing — review card opens automatically</div>
             </div>
           </div>
         )}
@@ -442,38 +442,62 @@ export default function App() {
         {/* Toast Banner */}
         {toast && (
           <div
-            className={`fixed top-20 left-1/2 z-[1300] flex -translate-x-1/2 items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-md ${
+            className={`fixed top-18 left-1/2 z-[1300] flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-xl ${
               toast.tone === "error"
-                ? "border-rose-500/50 bg-rose-950/95 text-rose-100"
+                ? "border-[#E05A47]/40 bg-[#1B1314]/95 text-[#F6B4AA]"
                 : toast.tone === "success"
-                ? "border-emerald-500/50 bg-emerald-950/95 text-emerald-100"
-                : "border-slate-700 bg-slate-900/95 text-slate-100"
+                ? "border-[#3FB979]/35 bg-[#131A17]/95 text-[#C5F0D8]"
+                : "border-white/[0.1] bg-[#13161C]/95 text-[#F4F1EA]"
             }`}
           >
             {toast.tone === "success" ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#3FB979]" />
             ) : (
-              <Sparkles className="h-4 w-4 text-amber-400" />
+              <Sparkles className="h-3.5 w-3.5 text-[#E89143]" />
             )}
             <span>{toast.message}</span>
           </div>
         )}
 
-        {/* Primary Floating Voice CTA */}
+        {/* Refined Floating Command Dock */}
         {!pickLocationMode && (
           <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[1000] flex justify-center px-4">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedPinId(null);
-                setPlannerOpen(false);
-                setVoiceModalOpen(true);
-              }}
-              className="pointer-events-auto inline-flex h-14 items-center gap-2.5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 px-6 text-sm font-extrabold text-slate-950 shadow-2xl shadow-orange-500/35 ring-4 ring-[#0B1120]/80 transition hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Mic className="h-5 w-5" strokeWidth={2.5} />
-              <span>Record / Import Voice Note</span>
-            </button>
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#13161C]/92 p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPinId(null);
+                  setPlannerOpen(false);
+                  setVoiceModalOpen(true);
+                }}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#E89143] px-5 text-xs font-semibold text-[#0C0E12] transition hover:bg-[#F4B678] sm:text-sm"
+              >
+                <Mic className="h-4 w-4" strokeWidth={2.4} />
+                <span>Speak Report</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPinId(null);
+                  setSidebarOpen(false);
+                  setPlannerOpen((v) => !v);
+                }}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#D8D3C8] transition hover:bg-white/[0.06] hover:text-[#F4F1EA] sm:hidden"
+              >
+                <Route className="h-4 w-4 text-[#9B968D]" />
+                <span>Trunk</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenNightBrief}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[#D8D3C8] transition hover:bg-white/[0.06] hover:text-[#F4F1EA] sm:hidden"
+              >
+                <Megaphone className="h-4 w-4 text-[#9B968D]" />
+                <span>Brief</span>
+              </button>
+            </div>
           </div>
         )}
 

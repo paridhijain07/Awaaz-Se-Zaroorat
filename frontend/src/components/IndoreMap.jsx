@@ -14,49 +14,46 @@ function formatRange(pin) {
 function shortAreaTag(pin) {
   const shortName = (pin.areaName || "Spot").split(" ").slice(0, 2).join(" ");
   if (pin.effectiveStatus === "claimed") return `${shortName} · ${pin.claimMinutesLeft || ""}m`;
-  if (pin.effectiveStatus === "partial") return `${shortName} · ½ Helped`;
+  if (pin.effectiveStatus === "partial") return `${shortName} · ½`;
   if (pin.effectiveStatus === "served") return `${shortName} · Served`;
   if (pin.isFaded) return `${shortName} · Stale`;
   if (pin.groups?.includes("children")) return `${shortName} · Kids`;
   if (pin.needs?.includes("medical")) return `${shortName} · Medical`;
-  return `${shortName} · ${pin.countMin ?? "?"}–${pin.countMax ?? "?"}`;
+  return `${shortName}`;
 }
 
 function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
   const status = pin.effectiveStatus;
-  let fill = "#F59E0B";
-  let ring = "rgba(245, 158, 11, 0.35)";
+  let fill = "#E89143";
+  let ring = "rgba(232, 145, 67, 0.35)";
   let badge = "";
   let pulse = false;
-  const opacity = pin.isFaded ? 0.48 : 1;
+  const opacity = pin.isFaded ? 0.45 : 1;
 
   if (status === "served") {
-    fill = "#22C55E";
-    ring = "rgba(34, 197, 94, 0.35)";
+    fill = "#3FB979";
     badge = "✓";
   } else if (status === "claimed") {
-    fill = "#3B82F6";
-    ring = "rgba(59, 130, 246, 0.4)";
+    fill = "#4D8DF6";
     badge = pin.claimMinutesLeft ? `${pin.claimMinutesLeft}m` : "ON";
   } else if (status === "partial") {
-    fill = "#14B8A6";
-    ring = "rgba(245, 158, 11, 0.65)";
+    fill = "#36A89E";
     badge = "½";
   } else if (pin.isFaded) {
-    fill = "#94A3B8";
-    ring = "rgba(148, 163, 184, 0.25)";
+    fill = "#7D7870";
     badge = "?";
   } else if (pin.urgency === "high") {
-    fill = "#F97316";
-    ring = "rgba(239, 68, 68, 0.52)";
+    fill = "#E05A47";
+    ring = "rgba(224, 90, 71, 0.48)";
     pulse = true;
   }
 
   const label = routeOrder ? String(routeOrder) : badge || (pin.countMax ? String(pin.countMax) : "•");
-  const size = isSelected || routeOrder ? 38 : 32;
-  const borderColor = routeOrder ? "#FDE047" : isSelected ? "#FFFFFF" : status === "partial" ? "#F59E0B" : "#0B1120";
-  const borderWidth = routeOrder || isSelected ? 3 : 2.5;
-  const showTag = showLabels && (routeOrder || isSelected || pin.urgency === "high" || status === "partial" || status === "claimed");
+  const size = isSelected || routeOrder ? 34 : 28;
+  const borderColor = routeOrder ? "#F4F1EA" : isSelected ? "#F4F1EA" : "#0C0E12";
+  const borderWidth = routeOrder || isSelected ? 2.5 : 2;
+  const showTag =
+    showLabels && (routeOrder || isSelected || pin.urgency === "high" || status === "partial" || status === "claimed");
 
   const html = `
     <div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};">
@@ -71,15 +68,15 @@ function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
           width:${size}px;
           height:${size}px;
           border-radius:9999px;
-          background:${routeOrder ? "#F59E0B" : fill};
+          background:${routeOrder ? "#E89143" : fill};
           border:${borderWidth}px solid ${borderColor};
-          box-shadow:0 6px 18px rgba(0,0,0,0.6);
+          box-shadow:0 4px 14px rgba(0,0,0,0.65);
           display:flex;
           align-items:center;
           justify-content:center;
-          color:#0B1120;
-          font-weight:800;
-          font-size:${label.length > 2 ? "10px" : "12px"};
+          color:#0C0E12;
+          font-weight:700;
+          font-size:${label.length > 2 ? "9.5px" : "11px"};
           font-family:'JetBrains Mono',monospace;
         ">${label}</div>
       </div>
@@ -88,11 +85,11 @@ function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
           ? `<div style="
               margin-top:4px;
               white-space:nowrap;
-              background:rgba(11,17,32,0.92);
-              border:1px solid ${routeOrder ? "rgba(251,191,36,0.75)" : isSelected ? "rgba(255,255,255,0.65)" : "rgba(148,163,184,0.3)"};
-              color:#f8fafc;
+              background:rgba(15,18,23,0.92);
+              border:1px solid ${routeOrder || isSelected ? "rgba(244,241,234,0.45)" : "rgba(244,241,234,0.12)"};
+              color:#F4F1EA;
               font-size:10px;
-              font-weight:700;
+              font-weight:500;
               padding:2px 7px;
               border-radius:9999px;
               box-shadow:0 4px 12px rgba(0,0,0,0.55);
@@ -115,13 +112,13 @@ function buildDropPinIcon() {
   return L.divIcon({
     className: "awaaz-drop-pin",
     html: `
-      <div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
-        <span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(251,191,36,0.45);"></span>
-        <div style="width:20px;height:20px;border-radius:9999px;background:#FBBF24;border:3px solid #FFF;box-shadow:0 0 20px rgba(251,191,36,0.8);"></div>
+      <div style="position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">
+        <span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(232,145,67,0.45);"></span>
+        <div style="width:18px;height:18px;border-radius:9999px;background:#E89143;border:3px solid #F4F1EA;box-shadow:0 0 18px rgba(232,145,67,0.75);"></div>
       </div>
     `,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
   });
 }
 
@@ -129,12 +126,12 @@ function buildStartIcon() {
   return L.divIcon({
     className: "awaaz-start-pin",
     html: `
-      <div style="width:28px;height:28px;border-radius:9999px;background:#38BDF8;border:3px solid #0B1120;box-shadow:0 0 16px rgba(56,189,248,0.8);display:flex;align-items:center;justify-content:center;color:#0B1120;font-weight:900;font-size:11px;">
+      <div style="width:26px;height:26px;border-radius:9999px;background:#F4F1EA;border:2.5px solid #0C0E12;box-shadow:0 4px 14px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;color:#0C0E12;font-weight:800;font-size:10px;">
         GO
       </div>
     `,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
   });
 }
 
@@ -143,16 +140,16 @@ function buildShelterIcon() {
     className: "awaaz-shelter-pin",
     html: `
       <div style="
-        width:28px;height:28px;border-radius:10px;
-        background:linear-gradient(135deg,#8B5CF6,#6366F1);
-        border:2px solid #0B1120;
-        box-shadow:0 6px 14px rgba(139,92,246,0.5);
+        width:24px;height:24px;border-radius:8px;
+        background:#1F2330;
+        border:1.5px solid #9D86F7;
+        box-shadow:0 4px 12px rgba(0,0,0,0.6);
         display:flex;align-items:center;justify-content:center;
-        color:#FFF;font-size:13px;font-weight:900;
+        color:#C4B5FD;font-size:12px;font-weight:700;
       ">⌂</div>
     `,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 }
 
@@ -181,7 +178,6 @@ export default function IndoreMap({
   const [showLabels, setShowLabels] = useState(true);
   const [showShelters, setShowShelters] = useState(true);
 
-  // Initialize Leaflet map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -194,7 +190,7 @@ export default function IndoreMap({
     });
 
     tileLayerRef.current = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
       className: "osm-dark-tiles",
     }).addTo(map);
@@ -220,7 +216,6 @@ export default function IndoreMap({
     };
   }, []);
 
-  // Toggle dark night-mode vs daylight OSM tiles
   useEffect(() => {
     const container = tileLayerRef.current?.getContainer?.();
     if (!container) return;
@@ -228,16 +223,12 @@ export default function IndoreMap({
     else container.classList.remove("osm-dark-tiles");
   }, [darkMap]);
 
-  // Smooth fly-to when a pin is selected from the sidebar
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusRequest) return;
-    map.flyTo([focusRequest.lat, focusRequest.lng], Math.max(map.getZoom(), 14), {
-      duration: 0.7,
-    });
+    map.flyTo([focusRequest.lat, focusRequest.lng], Math.max(map.getZoom(), 14), { duration: 0.7 });
   }, [focusRequest]);
 
-  // Handle tap-to-drop pin location clicks
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -257,7 +248,6 @@ export default function IndoreMap({
     };
   }, [pickLocationMode, onPickLocation]);
 
-  // Render draft location pin when picking spot
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -275,7 +265,6 @@ export default function IndoreMap({
     }
   }, [draftLocation, pickLocationMode]);
 
-  // Render Indore Rain Basera (Municipal Night Shelters) overlay
   useEffect(() => {
     const layer = sheltersLayerRef.current;
     if (!layer) return;
@@ -285,16 +274,15 @@ export default function IndoreMap({
     for (const sh of INDORE_SHELTERS) {
       L.marker([sh.lat, sh.lng], { icon: buildShelterIcon(), zIndexOffset: 50 })
         .bindTooltip(
-          `<div style="font-weight:800;color:#C4B5FD;">${sh.name}</div>
-           <div style="color:#cbd5e1;font-size:11px;">${sh.type} · ~${sh.capacity} beds</div>
-           <div style="color:#94a3b8;font-size:10px;">Helpline: ${sh.helpline}</div>`,
+          `<div style="font-weight:600;color:#D4C7FD;">${sh.name}</div>
+           <div style="color:#C5C0B6;font-size:11px;">${sh.type} · ~${sh.capacity} beds</div>
+           <div style="color:#847F76;font-size:10px;">Helpline: ${sh.helpline}</div>`,
           { direction: "top", offset: [0, -14], className: "dark-pin-tooltip" }
         )
         .addTo(layer);
     }
   }, [showShelters]);
 
-  // Render urgency heat halos + markers
   useEffect(() => {
     const markersLayer = markersLayerRef.current;
     const halosLayer = halosLayerRef.current;
@@ -311,19 +299,18 @@ export default function IndoreMap({
       const isUnclaimedProtected =
         privacyShield && (pin.effectiveStatus === "open" || pin.effectiveStatus === "partial");
 
-      // Translucent urgency / Fog-of-Warmth 300m privacy zone halo
       if ((pin.effectiveStatus === "open" || pin.effectiveStatus === "partial") && !pin.isFaded) {
         const isHigh = pin.urgency === "high" || pin.groups?.includes("children") || pin.needs?.includes("medical");
-        const baseRadius = isUnclaimedProtected ? 300 : 180 + (pin.countMax || 3) * 32;
-        const radius = coldWaveActive ? baseRadius * 1.2 : baseRadius;
+        const baseRadius = isUnclaimedProtected ? 290 : 170 + (pin.countMax || 3) * 28;
+        const radius = coldWaveActive ? baseRadius * 1.18 : baseRadius;
         L.circle([pin.lat, pin.lng], {
           radius,
-          color: pin.effectiveStatus === "partial" ? "#14B8A6" : isHigh ? "#F97316" : "#F59E0B",
-          weight: isUnclaimedProtected ? 1.5 : 1,
-          dashArray: isUnclaimedProtected ? "6 6" : undefined,
-          opacity: isHigh ? 0.42 : 0.25,
-          fillColor: pin.effectiveStatus === "partial" ? "#14B8A6" : isHigh ? "#EF4444" : "#F59E0B",
-          fillOpacity: coldWaveActive ? 0.2 : isHigh ? 0.14 : 0.08,
+          color: pin.effectiveStatus === "partial" ? "#36A89E" : isHigh ? "#E05A47" : "#E89143",
+          weight: isUnclaimedProtected ? 1.2 : 0.8,
+          dashArray: isUnclaimedProtected ? "5 6" : undefined,
+          opacity: isHigh ? 0.35 : 0.2,
+          fillColor: pin.effectiveStatus === "partial" ? "#36A89E" : isHigh ? "#E05A47" : "#E89143",
+          fillOpacity: coldWaveActive ? 0.16 : isHigh ? 0.1 : 0.06,
           interactive: false,
         }).addTo(halosLayer);
       }
@@ -337,12 +324,12 @@ export default function IndoreMap({
       const needsStr = (pin.needs || []).join(", ");
       const confPct = Math.round((pin.confidence || 0.4) * 100);
       marker.bindTooltip(
-        `<div style="font-weight:700;margin-bottom:2px;">${isUnclaimedProtected ? "🔒 " : ""}${pin.areaName}</div>
-         <div style="color:#cbd5e1;font-size:11px;">${formatRange(pin)} · ${needsStr || "relief needed"}</div>
-         <div style="color:#94a3b8;font-size:10px;margin-top:2px;">Priority ${pin.priorityScore}/100 · Confidence ${confPct}%${
-           isUnclaimedProtected ? " · Area-level until claimed" : ""
+        `<div style="font-weight:600;margin-bottom:2px;">${pin.areaName}</div>
+         <div style="color:#C5C0B6;font-size:11px;">${formatRange(pin)} · ${needsStr || "relief needed"}</div>
+         <div style="color:#847F76;font-size:10px;margin-top:2px;">Confidence ${confPct}%${
+           isUnclaimedProtected ? " · Area blurred until claimed" : ""
          }</div>`,
-        { direction: "top", offset: [0, -16], className: "dark-pin-tooltip" }
+        { direction: "top", offset: [0, -14], className: "dark-pin-tooltip" }
       );
 
       marker.on("click", () => onSelectPin(pin));
@@ -350,7 +337,6 @@ export default function IndoreMap({
     }
   }, [pins, selectedPinId, runPlan, onSelectPin, showLabels, coldWaveActive, privacyShield]);
 
-  // Render "My Trunk Tonight" route polyline
   useEffect(() => {
     const layer = routeLayerRef.current;
     const map = mapRef.current;
@@ -358,21 +344,17 @@ export default function IndoreMap({
     layer.clearLayers();
 
     if (runPlan?.routeCoords?.length >= 2) {
-      L.polyline(runPlan.routeCoords, {
-        color: "#F59E0B",
-        weight: 8,
-        opacity: 0.25,
-      }).addTo(layer);
+      L.polyline(runPlan.routeCoords, { color: "#E89143", weight: 7, opacity: 0.2 }).addTo(layer);
 
       const line = L.polyline(runPlan.routeCoords, {
-        color: "#FBBF24",
-        weight: 3.5,
+        color: "#F4B678",
+        weight: 3,
         opacity: 0.95,
-        dashArray: "8 8",
+        dashArray: "7 7",
       }).addTo(layer);
 
       L.marker(runPlan.routeCoords[0], { icon: buildStartIcon(), zIndexOffset: 900 })
-        .bindTooltip("Your Starting Location", { direction: "top", className: "dark-pin-tooltip" })
+        .bindTooltip("Starting Location", { direction: "top", className: "dark-pin-tooltip" })
         .addTo(layer);
 
       map.fitBounds(line.getBounds(), { padding: [90, 90], maxZoom: 14 });
@@ -383,30 +365,26 @@ export default function IndoreMap({
     <div className="absolute inset-0 h-full w-full">
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Map Style, Shelters & Labels Toggles */}
-      <div className="absolute right-3 bottom-24 z-[850] flex flex-col items-end gap-2">
+      {/* Quiet Map Controls */}
+      <div className="absolute right-3 bottom-24 z-[850] flex flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#13161C]/92 shadow-xl shadow-black/50 backdrop-blur-xl">
         <button
           type="button"
           onClick={() => setShowShelters((v) => !v)}
-          title="Toggle Indore Rain Basera (Municipal Night Shelters)"
-          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold shadow-lg backdrop-blur-md transition ${
-            showShelters
-              ? "border-violet-400/60 bg-[#0F172A]/92 text-violet-300"
-              : "border-slate-700/80 bg-[#0F172A]/92 text-slate-400 hover:text-white"
+          title="Toggle Indore Rain Basera night shelters"
+          className={`inline-flex h-9 items-center gap-1.5 border-b border-white/[0.07] px-3 text-[11px] font-medium transition ${
+            showShelters ? "text-[#D4C7FD]" : "text-[#847F76] hover:text-[#F4F1EA]"
           }`}
         >
           <Home className="h-3.5 w-3.5" />
-          <span>Rain Basera</span>
+          <span>Shelters</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowLabels((v) => !v)}
-          title="Toggle Area Labels"
-          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold shadow-lg backdrop-blur-md transition ${
-            showLabels
-              ? "border-amber-400/50 bg-[#0F172A]/92 text-amber-300"
-              : "border-slate-700/80 bg-[#0F172A]/92 text-slate-400 hover:text-white"
+          title="Toggle area labels"
+          className={`inline-flex h-9 items-center gap-1.5 border-b border-white/[0.07] px-3 text-[11px] font-medium transition ${
+            showLabels ? "text-[#F4F1EA]" : "text-[#847F76] hover:text-[#F4F1EA]"
           }`}
         >
           <Tag className="h-3.5 w-3.5" />
@@ -417,38 +395,34 @@ export default function IndoreMap({
           type="button"
           onClick={() => setDarkMap((v) => !v)}
           title={darkMap ? "Switch to Daylight Map" : "Switch to Night Map"}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#0F172A]/92 px-3 text-xs font-bold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-amber-400/50 hover:text-amber-300"
+          className="inline-flex h-9 items-center gap-1.5 px-3 text-[11px] font-medium text-[#C5C0B6] transition hover:text-[#F4F1EA]"
         >
-          {darkMap ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-sky-400" />}
-          <span>{darkMap ? "Light Map" : "Night Map"}</span>
+          {darkMap ? <Sun className="h-3.5 w-3.5 text-[#E89143]" /> : <Moon className="h-3.5 w-3.5" />}
+          <span>{darkMap ? "Daylight" : "Night"}</span>
         </button>
       </div>
 
-      {/* Map Legend Pill (auto-shifts when sidebar is open) */}
+      {/* Minimal Legend */}
       <div
-        className={`pointer-events-none absolute bottom-6 z-[800] hidden flex-col gap-1.5 rounded-2xl border border-slate-800/90 bg-[#0F172A]/88 px-3 py-2.5 text-[11px] text-slate-300 shadow-lg backdrop-blur-md transition-all xl:flex ${
-          sidebarOpen ? "left-[370px]" : "left-3"
+        className={`pointer-events-none absolute bottom-5 z-[800] hidden items-center gap-3.5 rounded-full border border-white/[0.08] bg-[#13161C]/88 px-4 py-2 text-[11px] text-[#9B968D] shadow-lg backdrop-blur-xl transition-all xl:flex ${
+          sidebarOpen ? "left-[366px]" : "left-3"
         }`}
       >
-        <div className="font-bold uppercase tracking-wider text-[10px] text-slate-400">Pin Status</div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-rose-500/40" /> High Urgency Tonight
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-teal-400 ring-2 ring-amber-400" /> Partially Helped
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Claimed (Auto-Expires)
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Served Tonight
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-slate-400 opacity-50" /> Faded / Unconfirmed
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded bg-violet-500" /> IMC Rain Basera Shelter
-        </div>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#E05A47]" /> Urgent
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#36A89E]" /> Partial
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#4D8DF6]" /> Claimed
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#3FB979]" /> Served
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-sm bg-[#9D86F7]" /> Shelter
+        </span>
       </div>
     </div>
   );

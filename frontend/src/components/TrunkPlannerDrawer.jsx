@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Route, Package, Clock, Navigation, CheckCircle2, Sparkles, Eraser, Volume2 } from "lucide-react";
+import { X, Route, Package, Clock, Navigation, CheckCircle2, Eraser, Volume2 } from "lucide-react";
 
 const START_PRESETS = [
   { id: "vijay_nagar", label: "Vijay Nagar Square", lat: 22.7533, lng: 75.8937 },
@@ -44,22 +44,22 @@ export default function TrunkPlannerDrawer({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1150] flex max-h-[85vh] flex-col rounded-t-3xl border-t border-amber-500/40 bg-[#0F172A]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:left-4 sm:bottom-4 sm:top-20 sm:max-h-none sm:w-[420px] sm:rounded-3xl sm:border">
+    <div className="fixed inset-x-0 bottom-0 z-[1150] flex max-h-[85vh] flex-col rounded-t-3xl border-t border-white/[0.1] bg-[#13161C]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:left-4 sm:bottom-4 sm:top-[72px] sm:max-h-none sm:w-[400px] sm:rounded-3xl sm:border">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
         <div>
-          <div className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-            <Sparkles className="h-3 w-3" /> Smart Night-Run Dispatch
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E89143]">
+            Route Planner
           </div>
-          <h2 className="mt-1.5 text-lg font-extrabold text-white">My Trunk Tonight</h2>
-          <p className="text-xs text-slate-400">
-            Tell us what you have — we’ll plan the highest-impact 2–3 stops in Indore.
+          <h2 className="font-serif-brand mt-1 text-[22px] font-medium text-[#F4F1EA]">My Trunk Tonight</h2>
+          <p className="mt-0.5 text-xs text-[#9B968D]">
+            Enter what you’re carrying for an optimal 2–3 stop Indore run.
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] text-[#9B968D] hover:text-[#F4F1EA]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -67,13 +67,13 @@ export default function TrunkPlannerDrawer({
 
       {/* Body */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        <form onSubmit={handlePlan} className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-3.5">
-          <label className="block text-xs font-semibold text-slate-300">
-            Starting Point (Indore)
+        <form onSubmit={handlePlan} className="space-y-3 rounded-2xl border border-white/[0.07] bg-[#181C24] p-4">
+          <label className="block text-xs font-medium text-[#C5C0B6]">
+            Starting point
             <select
               value={startId}
               onChange={(e) => setStartId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-white"
+              className="mt-1.5 h-10 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-3 text-xs font-medium text-[#F4F1EA]"
             >
               {START_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -84,7 +84,7 @@ export default function TrunkPlannerDrawer({
           </label>
 
           <div className="grid grid-cols-3 gap-2">
-            <label className="block text-[11px] font-semibold text-slate-300">
+            <label className="block text-[11px] font-medium text-[#9B968D]">
               Blankets
               <input
                 type="number"
@@ -92,10 +92,10 @@ export default function TrunkPlannerDrawer({
                 max={50}
                 value={blankets}
                 onChange={(e) => setBlankets(e.target.value)}
-                className="font-mono-num mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
+                className="font-mono-num mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-2.5 text-sm text-[#F4F1EA]"
               />
             </label>
-            <label className="block text-[11px] font-semibold text-slate-300">
+            <label className="block text-[11px] font-medium text-[#9B968D]">
               Food Packs
               <input
                 type="number"
@@ -103,10 +103,10 @@ export default function TrunkPlannerDrawer({
                 max={100}
                 value={food}
                 onChange={(e) => setFood(e.target.value)}
-                className="font-mono-num mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
+                className="font-mono-num mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-2.5 text-sm text-[#F4F1EA]"
               />
             </label>
-            <label className="block text-[11px] font-semibold text-slate-300">
+            <label className="block text-[11px] font-medium text-[#9B968D]">
               Warm Clothes
               <input
                 type="number"
@@ -114,23 +114,23 @@ export default function TrunkPlannerDrawer({
                 max={50}
                 value={warmClothes}
                 onChange={(e) => setWarmClothes(e.target.value)}
-                className="font-mono-num mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
+                className="font-mono-num mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-2.5 text-sm text-[#F4F1EA]"
               />
             </label>
           </div>
 
           <div>
-            <div className="text-[11px] font-semibold text-slate-300">Available Time</div>
+            <div className="text-[11px] font-medium text-[#9B968D]">Time available</div>
             <div className="mt-1.5 grid grid-cols-4 gap-1.5">
               {[30, 45, 60, 90].map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setTimeBudget(m)}
-                  className={`font-mono-num rounded-xl border py-1.5 text-xs font-bold transition ${
+                  className={`font-mono-num rounded-xl border py-1.5 text-xs font-medium transition ${
                     timeBudget === m
-                      ? "border-amber-400 bg-amber-400/20 text-amber-200"
-                      : "border-slate-700 bg-slate-950 text-slate-400"
+                      ? "border-[#E89143] bg-[#E89143]/15 text-[#F4B678]"
+                      : "border-white/[0.08] bg-[#0C0E12] text-[#847F76]"
                   }`}
                 >
                   {m}m
@@ -142,63 +142,58 @@ export default function TrunkPlannerDrawer({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-50"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E89143] text-sm font-semibold text-[#0C0E12] transition hover:bg-[#F4B678] disabled:opacity-50"
           >
             <Route className="h-4 w-4" />
-            {loading ? "Optimizing Route..." : "Plan Optimal Night Run"}
+            {loading ? "Optimizing route…" : "Plan Night Run"}
           </button>
         </form>
 
-        {/* Planned Route Result */}
         {plan && (
           <div className="space-y-3">
             {plan.stops.length === 0 ? (
-              <div className="rounded-2xl border border-slate-700 bg-slate-900 p-4 text-center text-xs text-slate-300">
-                No open pins match your current trunk inventory and time budget. Try adding blankets or increasing time.
+              <div className="rounded-2xl border border-white/[0.08] bg-[#181C24] p-4 text-center text-xs text-[#9B968D]">
+                No open spots match this inventory & time window.
               </div>
             ) : (
               <>
-                {/* Impact Summary */}
-                <div className="grid grid-cols-3 gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-center">
+                <div className="grid grid-cols-3 divide-x divide-white/[0.07] rounded-2xl border border-white/[0.08] bg-[#181C24] py-3 text-center">
                   <div>
-                    <div className="font-mono-num text-base font-extrabold text-white">
+                    <div className="font-mono-num text-sm font-semibold text-[#F4F1EA]">
                       {plan.summary.peopleCoveredMin}–{plan.summary.peopleCoveredMax}
                     </div>
-                    <div className="text-[10px] font-semibold uppercase text-amber-200">People Helped</div>
+                    <div className="mt-0.5 text-[10px] text-[#847F76]">People</div>
                   </div>
                   <div>
-                    <div className="font-mono-num text-base font-extrabold text-white">
+                    <div className="font-mono-num text-sm font-semibold text-[#F4F1EA]">
                       ~{plan.summary.estimatedMinutes}m
                     </div>
-                    <div className="text-[10px] font-semibold uppercase text-amber-200">
-                      {plan.summary.totalDistanceKm} km
-                    </div>
+                    <div className="mt-0.5 text-[10px] text-[#847F76]">{plan.summary.totalDistanceKm} km</div>
                   </div>
                   <div>
-                    <div className="font-mono-num text-base font-extrabold text-white">
-                      {plan.summary.allocation.blanketsUsed}B / {plan.summary.allocation.foodUsed}F
+                    <div className="font-mono-num text-sm font-semibold text-[#E89143]">
+                      {plan.summary.allocation.blanketsUsed}B · {plan.summary.allocation.foodUsed}F
                     </div>
-                    <div className="text-[10px] font-semibold uppercase text-amber-200">Trunk Used</div>
+                    <div className="mt-0.5 text-[10px] text-[#847F76]">Trunk used</div>
                   </div>
                 </div>
 
-                {/* Ordered Stop Cards */}
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {plan.stops.map((stop) => (
                     <button
                       key={stop.pinId}
                       type="button"
                       onClick={() => onSelectStopPin(stop.pinId)}
-                      className="w-full rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 text-left transition hover:border-amber-500/50"
+                      className="w-full rounded-2xl border border-white/[0.08] bg-[#181C24] p-3.5 text-left transition hover:border-white/20"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono-num flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-slate-950">
+                        <div className="flex items-start gap-2.5">
+                          <span className="font-mono-num mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E89143] text-xs font-bold text-[#0C0E12]">
                             {stop.order}
                           </span>
                           <div>
-                            <div className="text-sm font-extrabold text-white">{stop.areaName}</div>
-                            <div className="text-[11px] text-amber-300/90">{stop.reason}</div>
+                            <div className="text-sm font-semibold text-[#F4F1EA]">{stop.areaName}</div>
+                            <div className="mt-0.5 text-[11px] text-[#9B968D]">{stop.reason}</div>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -210,62 +205,57 @@ export default function TrunkPlannerDrawer({
                               onSpeakStop(stop);
                             }}
                             title="Listen in Hindi"
-                            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition ${
                               speakingPinId === stop.pinId
-                                ? "border-amber-400 bg-amber-400 text-slate-950"
-                                : "border-slate-700 bg-slate-950 text-amber-300 hover:border-amber-400"
+                                ? "bg-[#E89143] text-[#0C0E12]"
+                                : "text-[#9B968D] hover:bg-white/[0.06] hover:text-[#F4F1EA]"
                             }`}
                           >
                             <Volume2 className="h-3.5 w-3.5" />
                           </span>
-                          <span className="font-mono-num shrink-0 rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
-                            ETA {stop.suggestedEtaMinutes}m
+                          <span className="font-mono-num text-[11px] text-[#847F76]">
+                            {stop.suggestedEtaMinutes}m
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-800/90 px-2 py-1">
-                          <Package className="h-3 w-3 text-amber-400" />
-                          Drop:{" "}
+                      <div className="mt-2.5 flex items-center gap-3 pl-8 text-[11px] text-[#C5C0B6]">
+                        <span className="inline-flex items-center gap-1">
+                          <Package className="h-3 w-3 text-[#E89143]" />
                           {[
                             stop.dropItems.blankets ? `${stop.dropItems.blankets} blankets` : null,
                             stop.dropItems.food ? `${stop.dropItems.food} food` : null,
                             stop.dropItems.warmClothes ? `${stop.dropItems.warmClothes} warm clothes` : null,
                           ]
                             .filter(Boolean)
-                            .join(" + ")}
+                            .join(", ")}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-800/90 px-2 py-1 text-slate-400">
-                          <Navigation className="h-3 w-3 text-sky-400" /> {stop.travelMinutes}m drive
-                        </span>
+                        <span className="text-[#6B675F]">· {stop.travelMinutes}m drive</span>
                       </div>
                     </button>
                   ))}
                 </div>
 
-                {/* One-Tap Batch Claim */}
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={claiming}
                     onClick={() => onClaimEntireRun(plan.stops)}
-                    className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 text-sm font-extrabold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-400 disabled:opacity-50"
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#F4F1EA] text-xs font-semibold text-[#0C0E12] transition hover:bg-[#E89143] disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    {claiming ? "Claiming Stops..." : `Claim Entire Run (${plan.stops.length} Stops)`}
+                    {claiming ? "Claiming stops…" : `Claim All ${plan.stops.length} Stops`}
                   </button>
                   <button
                     type="button"
                     onClick={onClearPlan}
-                    title="Clear Route"
-                    className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+                    title="Clear route"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] text-[#9B968D] hover:text-[#F4F1EA]"
                   >
                     <Eraser className="h-4 w-4" />
                   </button>
                 </div>
 
-                {/* 1-Tap Multi-Stop Google Maps Route */}
                 {(() => {
                   const lastStop = plan.stops[plan.stops.length - 1];
                   const midWaypoints = plan.stops
@@ -280,16 +270,16 @@ export default function TrunkPlannerDrawer({
                       href={mapsUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 text-xs font-extrabold text-sky-200 transition hover:bg-sky-500/25"
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#181C24] text-xs font-medium text-[#E5E0D5] transition hover:bg-[#202530]"
                     >
-                      <Navigation className="h-3.5 w-3.5 text-sky-400" />
+                      <Navigation className="h-3.5 w-3.5 text-[#E89143]" />
                       <span>Open {plan.stops.length}-Stop Route in Google Maps</span>
                     </a>
                   );
                 })()}
 
-                <p className="flex items-center justify-center gap-1 text-[11px] text-slate-400">
-                  <Clock className="h-3 w-3 text-blue-400" /> Staggered auto-expiring ETAs prevent ghost claims.
+                <p className="flex items-center justify-center gap-1 text-[11px] text-[#6B675F]">
+                  <Clock className="h-3 w-3" /> Staggered auto-expiring ETAs prevent ghost claims.
                 </p>
               </>
             )}

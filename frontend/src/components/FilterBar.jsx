@@ -1,10 +1,10 @@
 import React from "react";
 
 const FILTERS = [
-  { id: "all", label: "All Active" },
-  { id: "high_priority", label: "High Priority" },
+  { id: "all", label: "All" },
+  { id: "high_priority", label: "Urgent" },
   { id: "open", label: "Open" },
-  { id: "partial", label: "Partial Help" },
+  { id: "partial", label: "Partial" },
   { id: "claimed", label: "Claimed" },
   { id: "served", label: "Served" },
 ];
@@ -13,10 +13,10 @@ export default function FilterBar({ activeFilter, onSelect, counts, sidebarOpen 
   return (
     <div
       className={`pointer-events-none absolute top-3 right-3 z-[900] flex items-center justify-between gap-2 transition-all ${
-        sidebarOpen ? "left-3 lg:left-[370px]" : "left-3"
+        sidebarOpen ? "left-3 lg:left-[366px]" : "left-3"
       }`}
     >
-      <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-700/70 bg-[#0F172A]/90 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md">
+      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/[0.09] bg-[#13161C]/90 p-1 shadow-xl shadow-black/50 backdrop-blur-xl">
         {FILTERS.map((f) => {
           const isActive = activeFilter === f.id;
           const count = counts[f.id] ?? 0;
@@ -25,16 +25,16 @@ export default function FilterBar({ activeFilter, onSelect, counts, sidebarOpen 
               key={f.id}
               type="button"
               onClick={() => onSelect(f.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
                 isActive
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-slate-800/90 hover:text-white"
+                  ? "bg-[#F4F1EA] text-[#0C0E12] shadow-sm"
+                  : "text-[#9B968D] hover:bg-white/[0.05] hover:text-[#F4F1EA]"
               }`}
             >
               <span>{f.label}</span>
               <span
-                className={`font-mono-num rounded-md px-1.5 py-0.2 text-[10px] ${
-                  isActive ? "bg-slate-950/20 text-slate-950" : "bg-slate-800 text-slate-400"
+                className={`font-mono-num text-[10px] ${
+                  isActive ? "text-[#0C0E12]/70" : "text-[#6B675F]"
                 }`}
               >
                 {count}

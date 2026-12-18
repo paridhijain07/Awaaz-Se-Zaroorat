@@ -1,97 +1,117 @@
 @import "tailwindcss";
 
+:root {
+  --bg-canvas: #0c0e12;
+  --bg-surface: #13161c;
+  --bg-elevated: #1a1e26;
+  --border-subtle: rgba(244, 241, 234, 0.08);
+  --border-strong: rgba(244, 241, 234, 0.16);
+  --text-primary: #f4f1ea;
+  --text-secondary: #9b968d;
+  --accent-diya: #e89143;
+  --accent-diya-soft: #f4b678;
+}
+
 @layer base {
   body {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    background-color: #0b1120;
-    color: #f1f5f9;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     margin: 0;
+    -webkit-font-smoothing: antialiased;
   }
 
-  .osm-dark-tiles {
-    filter: invert(100%) hue-rotate(195deg) brightness(88%) contrast(95%) saturate(80%);
+  .font-serif-brand {
+    font-family: "Fraunces", Georgia, serif;
+    letter-spacing: -0.02em;
   }
 
   .font-mono-num {
     font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Dark Leaflet map polish */
+/* Warm charcoal cartographic dark map (no harsh cyan inversion) */
+.osm-dark-tiles {
+  filter: invert(96%) grayscale(82%) brightness(82%) contrast(106%) sepia(8%);
+}
+
 .leaflet-container {
-  background: #0b1120 !important;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  background: #0c0e12 !important;
+  font-family: "Inter", system-ui, sans-serif !important;
 }
 
 .leaflet-control-zoom {
-  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  border: 1px solid rgba(244, 241, 234, 0.1) !important;
   border-radius: 12px !important;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
 }
 
 .leaflet-control-zoom a {
-  background-color: rgba(15, 23, 42, 0.92) !important;
-  color: #e2e8f0 !important;
-  border-bottom-color: rgba(148, 163, 184, 0.2) !important;
+  background-color: rgba(19, 22, 28, 0.94) !important;
+  color: #e5e0d5 !important;
+  border-bottom-color: rgba(244, 241, 234, 0.08) !important;
   width: 34px !important;
   height: 34px !important;
   line-height: 34px !important;
+  font-weight: 500 !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: rgba(30, 41, 59, 0.98) !important;
-  color: #fbbf24 !important;
+  background-color: #1f242e !important;
+  color: #f4b678 !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(11, 17, 32, 0.72) !important;
-  color: #64748b !important;
+  background: rgba(12, 14, 18, 0.72) !important;
+  color: #6b675f !important;
   font-size: 10px !important;
 }
 
 .leaflet-control-attribution a {
-  color: #94a3b8 !important;
+  color: #9b968d !important;
 }
 
 .leaflet-tooltip.dark-pin-tooltip {
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  color: #f8fafc;
+  background: rgba(19, 22, 28, 0.96);
+  border: 1px solid rgba(244, 241, 234, 0.12);
+  color: #f4f1ea;
   border-radius: 10px;
-  padding: 6px 10px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  padding: 8px 11px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
   font-size: 12px;
 }
 
 .leaflet-tooltip.dark-pin-tooltip::before {
-  border-top-color: rgba(15, 23, 42, 0.95);
+  border-top-color: rgba(19, 22, 28, 0.96);
 }
 
-/* Urgent pulsing ring */
+/* Subtle breathing urgency halo */
 @keyframes pulse-ring {
   0% {
-    transform: scale(0.85);
-    opacity: 0.75;
+    transform: scale(0.9);
+    opacity: 0.55;
   }
-  70% {
-    transform: scale(1.65);
+  75% {
+    transform: scale(1.7);
     opacity: 0;
   }
   100% {
-    transform: scale(1.65);
+    transform: scale(1.7);
     opacity: 0;
   }
 }
 
 .pin-pulse-ring {
-  animation: pulse-ring 2.1s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+  animation: pulse-ring 2.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
 /* Voice waveform animation */
 @keyframes wave-bounce {
   0%, 100% {
-    transform: scaleY(0.35);
+    transform: scaleY(0.3);
   }
   50% {
     transform: scaleY(1);
@@ -99,21 +119,21 @@
 }
 
 .voice-bar {
-  animation: wave-bounce 0.9s ease-in-out infinite;
+  animation: wave-bounce 0.85s ease-in-out infinite;
 }
 
-/* Custom sleek scrollbars */
+/* Ultra-subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(244, 241, 234, 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(244, 241, 234, 0.28);
 }

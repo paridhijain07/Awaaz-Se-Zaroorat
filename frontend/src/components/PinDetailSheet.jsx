@@ -4,12 +4,7 @@ import {
   CheckCircle2,
   ThumbsUp,
   Clock,
-  Users,
   PackageCheck,
-  MapPin,
-  AlertTriangle,
-  Quote,
-  Sparkles,
   Trash2,
   Volume2,
   Lock,
@@ -59,19 +54,20 @@ export default function PinDetailSheet({
   const nearestShelter = findNearestShelter(pin.lat, pin.lng);
   const hasMedicalAlert = pin.needs?.includes("medical");
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}&travelmode=driving`;
+
   const countText =
     pin.countMin == null && pin.countMax == null
-      ? "Unspecified count"
+      ? "Unspecified"
       : pin.countMin === pin.countMax
       ? `${pin.countMin} people`
       : `${pin.countMin}–${pin.countMax} people`;
 
-  const statusBadge = {
-    open: "border-orange-500/40 bg-orange-500/15 text-orange-300",
-    partial: "border-teal-500/40 bg-teal-500/15 text-teal-300",
-    claimed: "border-blue-500/40 bg-blue-500/15 text-blue-300",
-    served: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-    cleared: "border-slate-600 bg-slate-800 text-slate-300",
+  const statusDot = {
+    open: "bg-[#E05A47]",
+    partial: "bg-[#36A89E]",
+    claimed: "bg-[#4D8DF6]",
+    served: "bg-[#3FB979]",
+    cleared: "bg-[#6B675F]",
   }[status];
 
   const handlePartialSubmit = async (e) => {
@@ -87,42 +83,44 @@ export default function PinDetailSheet({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1100] flex max-h-[82vh] flex-col rounded-t-3xl border-t border-slate-700/80 bg-[#0F172A]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:top-20 sm:max-h-none sm:w-[420px] sm:rounded-3xl sm:border">
+    <div className="fixed inset-x-0 bottom-0 z-[1100] flex max-h-[84vh] flex-col rounded-t-3xl border-t border-white/[0.1] bg-[#13161C]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:top-[72px] sm:max-h-none sm:w-[400px] sm:rounded-3xl sm:border">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${statusBadge}`}>
-              {status === "partial" ? "Partially Helped" : status}
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9B968D]">
+            <span className="inline-flex items-center gap-1.5 font-medium capitalize text-[#E5E0D5]">
+              <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+              {status === "partial" ? "Partially helped" : status}
             </span>
             {pin.freshnessTier === "tonight" && status !== "served" && (
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
-                Active Tonight
-              </span>
+              <>
+                <span className="opacity-40">·</span>
+                <span className="text-[#E89143]">Verified tonight</span>
+              </>
             )}
             {pin.isFaded && (
-              <span className="rounded-full border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">
-                Faded · Needs Re-check
-              </span>
-            )}
-            {pin.claimExpired && (
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
-                Previous Claim Expired
-              </span>
+              <>
+                <span className="opacity-40">·</span>
+                <span>Faded report</span>
+              </>
             )}
           </div>
-          <h2 className="mt-2 truncate text-lg font-extrabold text-white">{pin.areaName}</h2>
+
+          <h2 className="font-serif-brand mt-1.5 text-[22px] font-medium leading-snug text-[#F4F1EA]">
+            {pin.areaName}
+          </h2>
+
           {isLandmarkUnlocked ? (
             pin.landmarkHint && (
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-300">
-                <Unlock className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#9B968D]">
+                <Unlock className="h-3.5 w-3.5 shrink-0 text-[#3FB979]" />
                 <span>{pin.landmarkHint}</span>
               </p>
             )
           ) : (
-            <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-semibold text-violet-200">
-              <Lock className="h-3 w-3 shrink-0 text-violet-300" />
-              <span>Fog of Warmth: Claim spot to unlock exact landmark & navigation</span>
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#B8B2A7]">
+              <Lock className="h-3 w-3 shrink-0 text-[#E89143]" />
+              <span>Exact landmark & navigation unlock on Claim</span>
             </p>
           )}
         </div>
@@ -131,11 +129,11 @@ export default function PinDetailSheet({
           <button
             type="button"
             onClick={() => onSpeak(pin)}
-            title="Listen to spot summary in Hindi"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
+            title="Listen in Hindi"
+            className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
               isSpeaking
-                ? "border-amber-400 bg-amber-400 text-slate-950"
-                : "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                ? "border-[#E89143] bg-[#E89143] text-[#0C0E12]"
+                : "border-white/[0.1] bg-white/[0.03] text-[#E5E0D5] hover:bg-white/[0.08]"
             }`}
           >
             <Volume2 className="h-3.5 w-3.5" />
@@ -144,7 +142,7 @@ export default function PinDetailSheet({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] text-[#9B968D] hover:bg-white/[0.06] hover:text-[#F4F1EA]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -153,137 +151,77 @@ export default function PinDetailSheet({
 
       {/* Scrollable Body */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        {/* Metrics Row */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400">
-              <Users className="h-3.5 w-3.5 text-amber-400" /> Estimate
-            </div>
-            <div className="font-mono-num mt-1 text-sm font-bold text-white">{countText}</div>
+        {/* Clean 3-Column Metrics */}
+        <div className="grid grid-cols-3 divide-x divide-white/[0.07] rounded-2xl border border-white/[0.07] bg-[#181C24] py-3 text-center">
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-[#847F76]">Estimate</div>
+            <div className="font-mono-num mt-1 text-sm font-semibold text-[#F4F1EA]">{countText}</div>
           </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400">
-              <Sparkles className="h-3.5 w-3.5 text-sky-400" /> Confidence
-            </div>
-            <div className="font-mono-num mt-1 text-sm font-bold text-white">{confPct}%</div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className={`h-full rounded-full ${
-                  confPct >= 65 ? "bg-emerald-400" : confPct >= 35 ? "bg-amber-400" : "bg-slate-500"
-                }`}
-                style={{ width: `${confPct}%` }}
-              />
-            </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-[#847F76]">Confidence</div>
+            <div className="font-mono-num mt-1 text-sm font-semibold text-[#F4F1EA]">{confPct}%</div>
           </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400">
-              <AlertTriangle className="h-3.5 w-3.5 text-orange-400" /> Priority
-            </div>
-            <div className="font-mono-num mt-1 text-sm font-bold text-white">
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-[#847F76]">Priority</div>
+            <div className="font-mono-num mt-1 text-sm font-semibold text-[#E89143]">
               {pin.priorityScore}
-              <span className="text-[11px] font-normal text-slate-400">/100</span>
+              <span className="text-[10px] text-[#6B675F]">/100</span>
             </div>
           </div>
         </div>
 
-        {/* Needs & Vulnerable Groups */}
+        {/* Minimal Needs & Vulnerable Group Chips */}
         <div className="flex flex-wrap gap-1.5">
           {(pin.needs || []).map((need) => (
             <span
               key={need}
-              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold capitalize text-amber-200"
+              className="rounded-lg border border-white/[0.08] bg-[#1A1F28] px-2.5 py-1 text-xs font-medium capitalize text-[#F4F1EA]"
             >
-              Needs: {need}
+              {need}
             </span>
           ))}
           {(pin.groups || []).map((grp) => (
             <span
               key={grp}
-              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold capitalize text-rose-200"
+              className="rounded-lg border border-[#E89143]/25 bg-[#E89143]/10 px-2.5 py-1 text-xs font-medium capitalize text-[#F4B678]"
             >
               {grp}
             </span>
           ))}
         </div>
 
-        {/* Medical Escalation Banner */}
+        {/* Medical Escalation */}
         {hasMedicalAlert && status !== "served" && (
-          <div className="space-y-2 rounded-2xl border border-rose-500/50 bg-rose-500/15 p-3.5 text-xs">
-            <div className="flex items-center gap-2 font-extrabold text-rose-200">
-              <PhoneCall className="h-4 w-4 text-rose-400" />
-              <span>Medical Urgency Flagged — Escalate If Critical</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <div className="space-y-2.5 rounded-2xl border border-[#E05A47]/35 bg-[#E05A47]/10 p-3.5 text-xs">
+            <div className="font-semibold text-[#F6B4AA]">Medical help flagged — escalate if urgent</div>
+            <div className="flex gap-2">
               <a
                 href="tel:108"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-rose-400"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E05A47] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
               >
-                <PhoneCall className="h-3.5 w-3.5" /> Call 108 Ambulance
+                <PhoneCall className="h-3.5 w-3.5" /> Call 108
               </a>
               <a
                 href="tel:07312535555"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-slate-900 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#13161C] px-3 py-1.5 text-xs font-medium text-[#F4F1EA]"
               >
-                IMC Winter Helpline
+                IMC Helpline
               </a>
             </div>
           </div>
         )}
 
-        {/* 1-Tap Navigation (Unlocked when Claimed or Privacy Shield off) + Nearest Rain Basera */}
-        <div className="grid grid-cols-1 gap-2">
-          {isLandmarkUnlocked && (
-            <a
-              href={googleMapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-extrabold text-sky-200 transition hover:bg-sky-500/25"
-            >
-              <Navigation className="h-3.5 w-3.5 text-sky-400" />
-              <span>Navigate to Exact Spot in Google Maps</span>
-            </a>
-          )}
-
-          {nearestShelter && (
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <Home className="h-4 w-4 shrink-0 text-violet-400" />
-                <div className="min-w-0">
-                  <div className="truncate font-bold text-violet-100">
-                    Nearest Rain Basera: {nearestShelter.name}
-                  </div>
-                  <div className="text-[11px] text-violet-200/80">
-                    <span className="font-mono-num font-bold">{nearestShelter.distanceKm} km</span> away · ~
-                    {nearestShelter.capacity} beds · {nearestShelter.helpline}
-                  </div>
-                </div>
-              </div>
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&origin=${pin.lat},${pin.lng}&destination=${nearestShelter.lat},${nearestShelter.lng}&travelmode=driving`}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 rounded-lg border border-violet-400/40 bg-slate-900/90 px-2.5 py-1 text-[11px] font-bold text-violet-200 hover:bg-violet-500/20"
-              >
-                Route
-              </a>
-            </div>
-          )}
-        </div>
-
-        {/* Active Claim Banner */}
+        {/* Active Claim Status */}
         {status === "claimed" && pin.activeClaim && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-blue-500/40 bg-blue-500/15 px-3.5 py-3 text-xs text-blue-200">
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-blue-400 shrink-0" />
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#4D8DF6]/30 bg-[#4D8DF6]/10 px-3.5 py-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <Clock className="h-4 w-4 shrink-0 text-[#7AAAF8]" />
               <div>
-                <div className="font-bold text-white">
+                <div className="font-semibold text-[#F4F1EA]">
                   Claimed by {pin.activeClaim.name} {isClaimedByMe ? "(You)" : ""}
                 </div>
-                <div className="text-[11px] text-blue-200/80">
-                  Auto-expires in <span className="font-mono-num font-bold">{pin.claimMinutesLeft} min</span> to
-                  prevent ghost claims
+                <div className="text-[11px] text-[#9B968D]">
+                  Auto-releases in <span className="font-mono-num text-[#F4F1EA]">{pin.claimMinutesLeft}m</span>
                 </div>
               </div>
             </div>
@@ -292,7 +230,7 @@ export default function PinDetailSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => onUnclaim(pin.pinId)}
-                className="rounded-lg border border-blue-400/40 px-2.5 py-1 text-[11px] font-bold text-blue-200 hover:bg-blue-500/20"
+                className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#E5E0D5] hover:bg-white/[0.06]"
               >
                 Release
               </button>
@@ -300,67 +238,105 @@ export default function PinDetailSheet({
           </div>
         )}
 
-        {/* Served Banner */}
+        {/* Served Status */}
         {status === "served" && (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-3 text-xs text-emerald-200">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#3FB979]/30 bg-[#3FB979]/10 px-3.5 py-3 text-xs">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#3FB979]" />
             <div>
-              <div className="font-bold text-white">Marked Served by {pin.servedBy?.name || "Volunteer"}</div>
-              <div className="text-[11px] text-emerald-200/80">Completed {timeAgoLabel(pin.servedAt)}</div>
+              <div className="font-semibold text-[#F4F1EA]">Served by {pin.servedBy?.name || "Volunteer"}</div>
+              <div className="text-[11px] text-[#9B968D]">{timeAgoLabel(pin.servedAt)}</div>
             </div>
           </div>
         )}
 
-        {/* Original Transcript */}
-        {pin.transcript && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              <Quote className="h-3.5 w-3.5 text-amber-400" /> Voice Transcript (Editable via Confirm)
+        {/* Navigation + Nearest Rain Basera */}
+        <div className="space-y-2">
+          {isLandmarkUnlocked && (
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#181C24] text-xs font-medium text-[#F4F1EA] transition hover:border-white/20 hover:bg-[#1E232D]"
+            >
+              <Navigation className="h-3.5 w-3.5 text-[#E89143]" />
+              <span>Directions in Google Maps</span>
+            </a>
+          )}
+
+          {nearestShelter && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.07] bg-[#181C24] px-3.5 py-2.5 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Home className="h-4 w-4 shrink-0 text-[#9D86F7]" />
+                <div className="min-w-0">
+                  <div className="truncate font-medium text-[#E5E0D5]">{nearestShelter.name}</div>
+                  <div className="text-[11px] text-[#847F76]">
+                    <span className="font-mono-num text-[#C5C0B6]">{nearestShelter.distanceKm} km</span> · ~
+                    {nearestShelter.capacity} beds
+                  </div>
+                </div>
+              </div>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&origin=${pin.lat},${pin.lng}&destination=${nearestShelter.lat},${nearestShelter.lng}&travelmode=driving`}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 rounded-lg border border-white/[0.1] px-2.5 py-1 text-[11px] font-medium text-[#C5C0B6] hover:text-[#F4F1EA]"
+              >
+                Route
+              </a>
             </div>
-            <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-200">
+          )}
+        </div>
+
+        {/* Voice Transcript */}
+        {pin.transcript && (
+          <div className="rounded-2xl border border-white/[0.07] bg-[#0F1217] p-3.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7D7870]">
+              Voice Transcript
+            </div>
+            <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#D8D3C8]">
               “{pin.transcript}”
             </p>
-            <div className="mt-2 text-[11px] text-slate-500">
-              Reported by {pin.reportedBy?.name || "Volunteer"} · {timeAgoLabel(pin.createdAt)} ·{" "}
+            <div className="mt-2 text-[11px] text-[#6B675F]">
+              {pin.reportedBy?.name || "Volunteer"} · {timeAgoLabel(pin.createdAt)} ·{" "}
               {pin.confirmations?.length || 0} confirmations
             </div>
           </div>
         )}
 
-        {/* Partial Deliveries History */}
+        {/* Deliveries Logged */}
         {pin.deliveries?.length > 0 && (
-          <div className="rounded-2xl border border-teal-500/25 bg-teal-500/5 p-3.5">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-teal-300">
-              Deliveries Logged Tonight
+          <div className="rounded-2xl border border-white/[0.07] bg-[#181C24] p-3.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#36A89E]">
+              Deliveries Logged
             </div>
             <ul className="mt-2 space-y-2">
               {pin.deliveries.map((d, i) => (
-                <li key={i} className="text-xs text-slate-300">
-                  <span className="font-semibold text-white">{d.name}</span> delivered{" "}
+                <li key={i} className="text-xs text-[#C5C0B6]">
+                  <span className="font-semibold text-[#F4F1EA]">{d.name}</span> delivered{" "}
                   {[
                     d.blankets ? `${d.blankets} blankets` : null,
-                    d.food ? `${d.food} food` : null,
+                    d.food ? `${d.food} meals` : null,
                     d.warmClothes ? `${d.warmClothes} warm clothes` : null,
                   ]
                     .filter(Boolean)
                     .join(", ") || "relief"}{" "}
-                  <span className="text-slate-500">· {timeAgoLabel(d.at)}</span>
-                  {d.note && <div className="text-[11px] text-slate-400">{d.note}</div>}
+                  <span className="text-[#6B675F]">· {timeAgoLabel(d.at)}</span>
+                  {d.note && <div className="mt-0.5 text-[11px] text-[#847F76]">{d.note}</div>}
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        {/* Partial Delivery Stepper Form */}
+        {/* Partial Delivery Stepper */}
         {showPartialForm && status !== "served" && (
           <form
             onSubmit={handlePartialSubmit}
-            className="space-y-3 rounded-2xl border border-teal-500/40 bg-slate-900 p-3.5"
+            className="space-y-3 rounded-2xl border border-white/[0.12] bg-[#181C24] p-3.5"
           >
-            <div className="text-xs font-bold text-teal-300">Log Partial Delivery (keeps remaining spot open)</div>
+            <div className="text-xs font-semibold text-[#F4F1EA]">Log partial delivery</div>
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="block text-xs text-slate-300">
+              <label className="block text-[11px] text-[#9B968D]">
                 Blankets given
                 <input
                   type="number"
@@ -368,10 +344,10 @@ export default function PinDetailSheet({
                   max={30}
                   value={partialBlankets}
                   onChange={(e) => setPartialBlankets(Number(e.target.value))}
-                  className="font-mono-num mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="font-mono-num mt-1 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-3 py-2 text-sm text-[#F4F1EA]"
                 />
               </label>
-              <label className="block text-xs text-slate-300">
+              <label className="block text-[11px] text-[#9B968D]">
                 Food packets given
                 <input
                   type="number"
@@ -379,7 +355,7 @@ export default function PinDetailSheet({
                   max={50}
                   value={partialFood}
                   onChange={(e) => setPartialFood(Number(e.target.value))}
-                  className="font-mono-num mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  className="font-mono-num mt-1 w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-3 py-2 text-sm text-[#F4F1EA]"
                 />
               </label>
             </div>
@@ -388,20 +364,20 @@ export default function PinDetailSheet({
               placeholder="Optional note (e.g., 3 people still need blankets)"
               value={partialNote}
               onChange={(e) => setPartialNote(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+              className="w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-3 py-2 text-xs text-[#F4F1EA] placeholder:text-[#5F5B53]"
             />
             <div className="flex gap-2">
               <button
                 type="submit"
                 disabled={busy}
-                className="flex-1 rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400"
+                className="flex-1 rounded-xl bg-[#F4F1EA] py-2.5 text-xs font-semibold text-[#0C0E12] hover:bg-[#E89143]"
               >
                 Save Partial Delivery
               </button>
               <button
                 type="button"
                 onClick={() => setShowPartialForm(false)}
-                className="rounded-xl border border-slate-700 px-3 py-2.5 text-xs font-semibold text-slate-300"
+                className="rounded-xl border border-white/[0.1] px-3 py-2.5 text-xs text-[#9B968D]"
               >
                 Cancel
               </button>
@@ -412,18 +388,17 @@ export default function PinDetailSheet({
 
       {/* Action Footer */}
       {status !== "served" && status !== "cleared" && (
-        <div className="space-y-2.5 border-t border-slate-800 bg-slate-950/60 px-5 py-3.5">
-          {/* Time-Boxed Claim ETA Selector */}
+        <div className="space-y-2.5 border-t border-white/[0.07] bg-[#0F1217] px-5 py-3.5">
           {status !== "claimed" && (
             <div className="flex items-center gap-2">
-              <div className="flex rounded-xl border border-slate-700 bg-slate-900 p-1">
+              <div className="flex rounded-xl border border-white/[0.08] bg-[#161A22] p-0.5">
                 {[30, 60, 90].map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setEtaMinutes(m)}
-                    className={`font-mono-num rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                      etaMinutes === m ? "bg-blue-500 text-white" : "text-slate-400 hover:text-white"
+                    className={`font-mono-num rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                      etaMinutes === m ? "bg-[#2A303D] text-[#F4F1EA]" : "text-[#847F76] hover:text-[#F4F1EA]"
                     }`}
                   >
                     {m}m
@@ -434,38 +409,37 @@ export default function PinDetailSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => onClaim(pin.pinId, etaMinutes)}
-                className="flex-1 rounded-xl bg-blue-500 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-400 disabled:opacity-50"
+                className="h-10 flex-1 rounded-xl bg-[#E89143] text-xs font-semibold text-[#0C0E12] transition hover:bg-[#F4B678] disabled:opacity-50"
               >
                 Claim Spot ({etaMinutes}m ETA)
               </button>
             </div>
           )}
 
-          {/* Secondary Action Row */}
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => onConfirm(pin.pinId)}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#181C24] text-xs font-medium text-[#E5E0D5] transition hover:bg-[#212631]"
             >
-              <ThumbsUp className="h-3.5 w-3.5" /> Confirm
+              <ThumbsUp className="h-3.5 w-3.5 text-[#9B968D]" /> Confirm
             </button>
 
             <button
               type="button"
               disabled={busy}
               onClick={() => setShowPartialForm((v) => !v)}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 text-xs font-bold text-teal-300 transition hover:bg-teal-500/20 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#181C24] text-xs font-medium text-[#E5E0D5] transition hover:bg-[#212631]"
             >
-              <PackageCheck className="h-3.5 w-3.5" /> Partial
+              <PackageCheck className="h-3.5 w-3.5 text-[#9B968D]" /> Partial
             </button>
 
             <button
               type="button"
               disabled={busy}
               onClick={() => onServed(pin.pinId)}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#F4F1EA] text-xs font-semibold text-[#0C0E12] transition hover:bg-[#3FB979]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" /> Served
             </button>
@@ -475,9 +449,9 @@ export default function PinDetailSheet({
             type="button"
             disabled={busy}
             onClick={() => onCleared(pin.pinId)}
-            className="flex w-full items-center justify-center gap-1.5 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-300"
+            className="flex w-full items-center justify-center gap-1.5 pt-0.5 text-[11px] text-[#6B675F] hover:text-[#9B968D]"
           >
-            <Trash2 className="h-3 w-3" /> Spot Empty / People Moved to Shelter
+            <Trash2 className="h-3 w-3" /> Spot empty / moved to shelter
           </button>
         </div>
       )}

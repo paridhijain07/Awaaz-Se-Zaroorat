@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Square, Upload, MapPin, Crosshair, X, Sparkles, ShieldAlert, Send } from "lucide-react";
+import { Mic, Square, Upload, MapPin, Crosshair, X, ShieldAlert, Send } from "lucide-react";
 
 const SAMPLE_VOICE_SCENARIOS = [
   {
     id: "new_spot",
-    label: "New Spot (Hinglish)",
-    tag: "Creates new_pin",
+    label: "New Spot · Hinglish",
+    tag: "new_pin",
     lat: 22.7261,
     lng: 75.8648,
     transcript:
@@ -13,8 +13,8 @@ const SAMPLE_VOICE_SCENARIOS = [
   },
   {
     id: "partial_bhawarkua",
-    label: "Partial Delivery (Near Bhawarkua)",
-    tag: "Context AI -> partial_delivery",
+    label: "Partial Delivery · Bhawarkua",
+    tag: "partial_delivery",
     lat: 22.6924,
     lng: 75.8678,
     transcript:
@@ -22,16 +22,16 @@ const SAMPLE_VOICE_SCENARIOS = [
   },
   {
     id: "empty_palasia",
-    label: "Spot Empty (Near Palasia)",
-    tag: "Context AI -> spot_empty",
+    label: "Spot Empty · Palasia",
+    tag: "spot_empty",
     lat: 22.7245,
     lng: 75.884,
     transcript: "Palasia square footover ke neeche ab koi nahi hai, sab rain basera chale gaye.",
   },
   {
     id: "devanagari_new",
-    label: "Hindi Devanagari (MY Gate)",
-    tag: "Devanagari + Medical",
+    label: "Devanagari · Navlakha",
+    tag: "hi-IN script",
     lat: 22.7082,
     lng: 75.8741,
     transcript:
@@ -119,7 +119,6 @@ export default function VoiceCaptureModal({
       recorderRef.current = recorder;
       setRecording(true);
 
-      // Optional browser SpeechRecognition hint for crisp local testing
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
         try {
@@ -137,7 +136,7 @@ export default function VoiceCaptureModal({
           recog.start();
           speechRef.current = recog;
         } catch {
-          // SpeechRecognition is purely optional
+          // optional
         }
       }
 
@@ -152,7 +151,7 @@ export default function VoiceCaptureModal({
       }, 1000);
     } catch {
       setError(
-        "Microphone permission unavailable. You can import a WhatsApp voice note (.ogg/.mp3) or test with a sample Hinglish clip below."
+        "Microphone unavailable — import a forwarded WhatsApp audio file (.ogg/.mp3) or test with a sample Indore clip below."
       );
     }
   };
@@ -171,7 +170,7 @@ export default function VoiceCaptureModal({
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Audio clip must be under 5 MB (~10-30s recommended).");
+      setError("Audio clip must be under 5 MB.");
       return;
     }
 
@@ -182,7 +181,7 @@ export default function VoiceCaptureModal({
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
-      setError("Browser GPS unavailable; tap 'Pick on Map' to drop pin.");
+      setError("Browser GPS unavailable; tap 'Pick on Map' to place the spot.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -192,7 +191,7 @@ export default function VoiceCaptureModal({
           lng: Number(pos.coords.longitude.toFixed(5)),
         });
       },
-      () => setError("GPS denied — tap 'Pick on Map' to place the Indore spot manually.")
+      () => setError("GPS denied — tap 'Pick on Map' to choose the Indore spot manually.")
     );
   };
 
@@ -233,18 +232,25 @@ export default function VoiceCaptureModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-slate-700/80 bg-[#0F172A] shadow-2xl sm:rounded-3xl">
+    <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-white/[0.1] bg-[#13161C] shadow-2xl sm:rounded-3xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div className="flex items-start justify-between border-b border-white/[0.07] px-5 py-4">
           <div>
-            <h2 className="text-base font-extrabold text-white">10-Second Voice Report</h2>
-            <p className="text-xs text-slate-400">Speak in Hindi / Hinglish or import a forwarded WhatsApp note</p>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E89143]">
+              Voice Capture
+            </div>
+            <h2 className="font-serif-brand mt-1 text-[22px] font-medium text-[#F4F1EA]">
+              10-Second Voice Report
+            </h2>
+            <p className="mt-0.5 text-xs text-[#9B968D]">
+              Speak in Hindi or Hinglish, or import a forwarded WhatsApp note
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] text-[#9B968D] hover:text-[#F4F1EA]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -252,12 +258,12 @@ export default function VoiceCaptureModal({
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Location Strip */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <MapPin className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#181C24] p-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <MapPin className="h-4 w-4 shrink-0 text-[#E89143]" />
               <div className="min-w-0">
-                <div className="text-xs font-bold text-white">Spot Location (Indore)</div>
-                <div className="font-mono-num truncate text-[11px] text-slate-400">
+                <div className="text-xs font-medium text-[#F4F1EA]">Spot Location</div>
+                <div className="font-mono-num truncate text-[11px] text-[#847F76]">
                   {draftLocation.lat.toFixed(4)}, {draftLocation.lng.toFixed(4)}
                 </div>
               </div>
@@ -266,37 +272,37 @@ export default function VoiceCaptureModal({
               <button
                 type="button"
                 onClick={handleUseGps}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-amber-500/50"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-[#C5C0B6] hover:text-[#F4F1EA]"
               >
-                <Crosshair className="h-3.5 w-3.5 text-sky-400" /> GPS
+                <Crosshair className="h-3 w-3" /> GPS
               </button>
               <button
                 type="button"
                 onClick={onStartPickOnMap}
-                className="rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/25"
+                className="rounded-lg bg-[#232833] px-2.5 py-1.5 text-[11px] font-medium text-[#F4F1EA] hover:bg-[#2C3240]"
               >
                 Pick on Map
               </button>
             </div>
           </div>
 
-          {/* Primary Voice Recorder + WhatsApp Import */}
+          {/* Recorder + WhatsApp Import */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
               onClick={recording ? stopRecording : startRecording}
-              className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-5 transition ${
+              className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border p-5 transition ${
                 recording
-                  ? "border-rose-500 bg-rose-500/15 text-rose-200 shadow-lg shadow-rose-500/20"
-                  : "border-amber-500/40 bg-gradient-to-b from-amber-500/15 to-orange-500/10 text-amber-200 hover:border-amber-400"
+                  ? "border-[#E05A47]/60 bg-[#E05A47]/10"
+                  : "border-white/[0.1] bg-[#181C24] hover:border-[#E89143]/50"
               }`}
             >
               <div
                 className={`flex h-12 w-12 items-center justify-center rounded-full ${
-                  recording ? "bg-rose-500 text-white" : "bg-amber-400 text-slate-950"
+                  recording ? "bg-[#E05A47] text-white" : "bg-[#E89143] text-[#0C0E12]"
                 }`}
               >
-                {recording ? <Square className="h-5 w-5 fill-current" /> : <Mic className="h-6 w-6" />}
+                {recording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
               </div>
               {recording ? (
                 <>
@@ -304,19 +310,19 @@ export default function VoiceCaptureModal({
                     {[0, 120, 240, 80, 180].map((delay, i) => (
                       <span
                         key={i}
-                        className="voice-bar h-4 w-1 rounded-full bg-rose-400"
+                        className="voice-bar h-4 w-1 rounded-full bg-[#E05A47]"
                         style={{ animationDelay: `${delay}ms` }}
                       />
                     ))}
                   </div>
-                  <span className="font-mono-num text-xs font-bold text-rose-200">
-                    Recording · 0:{String(seconds).padStart(2, "0")} / 0:15 (Tap Stop)
+                  <span className="font-mono-num text-xs font-medium text-[#F6B4AA]">
+                    0:{String(seconds).padStart(2, "0")} / 0:15 · Tap Stop
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-sm font-extrabold text-white">Record Voice Note</span>
-                  <span className="text-[11px] text-slate-400">~10s Hindi / Hinglish</span>
+                  <span className="text-sm font-semibold text-[#F4F1EA]">Record Voice</span>
+                  <span className="text-[11px] text-[#847F76]">Hindi · Hinglish · English</span>
                 </>
               )}
             </button>
@@ -324,13 +330,13 @@ export default function VoiceCaptureModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-5 text-slate-200 transition hover:border-emerald-500/50 hover:bg-emerald-500/5"
+              className="flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-white/[0.1] bg-[#181C24] p-5 transition hover:border-white/25"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#232833] text-[#F4F1EA]">
                 <Upload className="h-5 w-5" />
               </div>
-              <span className="text-sm font-extrabold text-white">Import WhatsApp Audio</span>
-              <span className="text-[11px] text-slate-400">.ogg · .opus · .mp3 · .m4a</span>
+              <span className="text-sm font-semibold text-[#F4F1EA]">Import WhatsApp Note</span>
+              <span className="text-[11px] text-[#847F76]">.ogg · .opus · .mp3 · .m4a</span>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -341,16 +347,14 @@ export default function VoiceCaptureModal({
             </button>
           </div>
 
-          {/* Ready Audio Preview + Optional Text Note */}
+          {/* Ready Audio Preview */}
           {(audioBlob || transcriptHint) && (
-            <div className="space-y-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+            <div className="space-y-2.5 rounded-2xl border border-[#E89143]/35 bg-[#181C24] p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-300">
-                  {audioSource === "whatsapp_import"
-                    ? `WhatsApp Clip Ready: ${fileName}`
-                    : `Voice Clip Captured (${seconds || 1}s)`}
+                <span className="font-medium text-[#F4B678]">
+                  {audioSource === "whatsapp_import" ? fileName : `Voice note captured (${seconds || 1}s)`}
                 </span>
-                <span className="font-mono-num text-[11px] text-slate-400">
+                <span className="font-mono-num text-[11px] text-[#847F76]">
                   {audioBlob ? `${Math.max(1, Math.round(audioBlob.size / 1024))} KB` : "ready"}
                 </span>
               </div>
@@ -358,46 +362,50 @@ export default function VoiceCaptureModal({
                 rows={2}
                 value={transcriptHint}
                 onChange={(e) => setTranscriptHint(e.target.value)}
-                placeholder="Optional: spoken Hinglish preview (auto-transcribed by Amazon Transcribe in AWS mode)"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                placeholder="Optional transcript preview (auto-filled by Amazon Transcribe on AWS)"
+                className="w-full rounded-xl border border-white/[0.1] bg-[#0C0E12] px-3 py-2 text-xs text-[#F4F1EA] placeholder:text-[#5F5B53]"
               />
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSend()}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-50"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#E89143] text-sm font-semibold text-[#0C0E12] transition hover:bg-[#F4B678] disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />
-                {submitting ? "Uploading to Pipeline..." : "Send & Extract (Fire-and-Forget)"}
+                {submitting ? "Uploading…" : "Send & Extract"}
               </button>
             </div>
           )}
 
-          {/* Quick Indore Sample Voice Triggers for Instant Testing / Demo */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-300">
-              <Sparkles className="h-3.5 w-3.5" /> Quick Indore Hinglish Test Clips (1-Tap Demo)
+          {/* Sample Indore Voice Clips */}
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7D7870]">
+              Sample Indore Hinglish Clips
             </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {SAMPLE_VOICE_SCENARIOS.map((sc) => (
                 <button
                   key={sc.id}
                   type="button"
                   disabled={submitting}
                   onClick={() => handleSend(sc)}
-                  className="rounded-xl border border-slate-800 bg-slate-950/90 p-2.5 text-left transition hover:border-amber-500/50 hover:bg-slate-900"
+                  className="rounded-xl border border-white/[0.07] bg-[#181C24] p-3 text-left transition hover:border-white/20 hover:bg-[#1E232D]"
                 >
-                  <div className="text-xs font-bold text-white">{sc.label}</div>
-                  <div className="mt-0.5 text-[10px] font-semibold text-amber-400">{sc.tag}</div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">“{sc.transcript}”</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#F4F1EA]">{sc.label}</span>
+                    <span className="font-mono-num text-[10px] text-[#E89143]">{sc.tag}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#847F76]">
+                    “{sc.transcript}”
+                  </p>
                 </button>
               ))}
             </div>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="flex items-start gap-2 rounded-xl border border-[#E05A47]/35 bg-[#E05A47]/10 p-3 text-xs text-[#F6B4AA]">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#E05A47]" />
               <span>{error}</span>
             </div>
           )}
