@@ -9,7 +9,7 @@
   }
 
   .osm-dark-tiles {
-    filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(90%);
+    filter: invert(100%) hue-rotate(195deg) brightness(88%) contrast(95%) saturate(80%);
   }
 
   .font-mono-num {

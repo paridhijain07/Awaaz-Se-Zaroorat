@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Route, Package, Clock, Navigation, CheckCircle2, Sparkles, Eraser } from "lucide-react";
+import { X, Route, Package, Clock, Navigation, CheckCircle2, Sparkles, Eraser, Volume2 } from "lucide-react";
 
 const START_PRESETS = [
   { id: "vijay_nagar", label: "Vijay Nagar Square", lat: 22.7533, lng: 75.8937 },
@@ -14,6 +14,8 @@ export default function TrunkPlannerDrawer({
   plan,
   loading,
   claiming,
+  speakingPinId,
+  onSpeakStop,
   onClose,
   onGeneratePlan,
   onClaimEntireRun,
@@ -199,9 +201,27 @@ export default function TrunkPlannerDrawer({
                             <div className="text-[11px] text-amber-300/90">{stop.reason}</div>
                           </div>
                         </div>
-                        <span className="font-mono-num shrink-0 rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
-                          ETA {stop.suggestedEtaMinutes}m
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSpeakStop(stop);
+                            }}
+                            title="Listen in Hindi"
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                              speakingPinId === stop.pinId
+                                ? "border-amber-400 bg-amber-400 text-slate-950"
+                                : "border-slate-700 bg-slate-950 text-amber-300 hover:border-amber-400"
+                            }`}
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="font-mono-num shrink-0 rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
+                            ETA {stop.suggestedEtaMinutes}m
+                          </span>
+                        </div>
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">

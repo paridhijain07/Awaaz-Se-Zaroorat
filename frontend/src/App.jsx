@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Mic, Loader2, Sparkles, CheckCircle2, MapPin } from "lucide-react";
 
 import * as api from "./api.js";
+import { fetchIndoreLiveWeather } from "./utils/weather.js";
+import { speakHindiSummary, stopSpeaking } from "./utils/hindiSpeech.js";
 import AuthGate from "./components/AuthGate.jsx";
 import TopBar from "./components/TopBar.jsx";
 import FilterBar from "./components/FilterBar.jsx";
+import ReliefSidebar from "./components/ReliefSidebar.jsx";
 import IndoreMap from "./components/IndoreMap.jsx";
 import PinDetailSheet from "./components/PinDetailSheet.jsx";
 import VoiceCaptureModal from "./components/VoiceCaptureModal.jsx";
@@ -25,11 +28,22 @@ export default function App() {
   });
 
   const [pins, setPins] = useState([]);
-  const [tempCelsius, setTempCelsius] = useState(9);
+  const [liveTempC, setLiveTempC] = useState(9);
+  const [weatherLive, setWeatherLive] = useState(false);
+  const [coldWaveActive, setColdWaveActive] = useState(false);
   const [backendMode, setBackendMode] = useState("local");
   const [activeFilter, setActiveFilter] = useState("all");
   const [selectedPinId, setSelectedPinId] = useState(null);
+  const [focusRequest, setFocusRequest] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
+
+  // Dispatch sidebar (open by default on desktop)
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
+
+  // Hindi voice readback state
+  const [speakingPinId, setSpeakingPinId] = useState(null);
 
   // Voice capture + fire-and-forget job polling
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
@@ -47,6 +61,8 @@ export default function App() {
   // Toast feedback
   const [toast, setToast] = useState(null);
 
+  const effectiveTempC = coldWaveActive ? 4 : liveTempC;
+
   const showToast = useCallback((message, tone = "info") => {
     setToast({ message, tone, id: Date.now() });
   }, []);
@@ -57,25 +73,32 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const loadPins = useCallback(async () => {
-    if (!volunteer) return;
-    try {
-      const data = await api.fetchPins(volunteer, { status: "all", tempC: tempCelsius });
-      setPins(data.pins || []);
-    } catch (err) {
-      showToast(err.message || "Could not load Indore pins", "error");
-    }
-  }, [volunteer, tempCelsius, showToast]);
-
+  // Fetch backend health + live Indore temperature
   useEffect(() => {
     api
       .getHealth()
       .then((h) => {
         if (h.mode) setBackendMode(h.mode);
-        if (typeof h.tempCelsius === "number") setTempCelsius(h.tempCelsius);
       })
       .catch(() => {});
+
+    fetchIndoreLiveWeather().then((w) => {
+      setLiveTempC(w.tempCelsius);
+      setWeatherLive(w.isLive);
+    });
+
+    return () => stopSpeaking();
   }, []);
+
+  const loadPins = useCallback(async () => {
+    if (!volunteer) return;
+    try {
+      const data = await api.fetchPins(volunteer, { status: "all", tempC: effectiveTempC });
+      setPins(data.pins || []);
+    } catch (err) {
+      showToast(err.message || "Could not load Indore pins", "error");
+    }
+  }, [volunteer, effectiveTempC, showToast]);
 
   useEffect(() => {
     if (!volunteer) return;
@@ -123,11 +146,52 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    stopSpeaking();
     localStorage.removeItem(STORAGE_KEY);
     setVolunteer(null);
     setSelectedPinId(null);
     setRunPlan(null);
   };
+
+  const handleToggleColdWave = () => {
+    setColdWaveActive((prev) => {
+      const next = !prev;
+      showToast(
+        next
+          ? "Cold-Wave Simulator ON (4°C): priority scores & urgency zones intensified!"
+          : `Restored live Indore temperature (${liveTempC}°C).`,
+        "info"
+      );
+      return next;
+    });
+  };
+
+  const handleSpeakItem = useCallback(
+    (item, prefix = "") => {
+      if (speakingPinId === item.pinId) {
+        stopSpeaking();
+        setSpeakingPinId(null);
+        return;
+      }
+      setSpeakingPinId(item.pinId);
+      const ok = speakHindiSummary(item, {
+        prefix,
+        onEnd: () => setSpeakingPinId(null),
+      });
+      if (!ok) {
+        setSpeakingPinId(null);
+        showToast("Browser speech synthesis unavailable on this device.", "error");
+      }
+    },
+    [speakingPinId, showToast]
+  );
+
+  const handleSelectPinAndFocus = useCallback((pin) => {
+    if (!pin) return;
+    setPlannerOpen(false);
+    setSelectedPinId(pin.pinId);
+    setFocusRequest({ lat: pin.lat, lng: pin.lng, ts: Date.now() });
+  }, []);
 
   const filteredPins = useMemo(() => {
     return pins.filter((p) => {
@@ -159,7 +223,6 @@ export default function App() {
     [pins, selectedPinId]
   );
 
-  // Pin lifecycle actions
   const runPinAction = async (fn, successMsg) => {
     setActionBusy(true);
     try {
@@ -185,7 +248,7 @@ export default function App() {
   const handleGeneratePlan = async (input) => {
     setPlannerLoading(true);
     try {
-      const plan = await api.requestNightRunPlan(volunteer, { ...input, tempCelsius });
+      const plan = await api.requestNightRunPlan(volunteer, { ...input, tempCelsius: effectiveTempC });
       setRunPlan(plan);
       setSelectedPinId(null);
       showToast(
@@ -236,16 +299,25 @@ export default function App() {
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B1120]">
       <TopBar
         volunteer={volunteer}
-        tempCelsius={tempCelsius}
+        tempCelsius={effectiveTempC}
+        weatherLive={weatherLive}
+        coldWaveActive={coldWaveActive}
+        onToggleColdWave={handleToggleColdWave}
         mode={backendMode}
         stats={{
           open: filterCounts.open + filterCounts.partial,
           claimed: filterCounts.claimed,
           served: filterCounts.served,
         }}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => {
+          setPlannerOpen(false);
+          setSidebarOpen((v) => !v);
+        }}
         plannerActive={plannerOpen || Boolean(runPlan)}
         onOpenPlanner={() => {
           setSelectedPinId(null);
+          setSidebarOpen(false);
           setPlannerOpen((v) => !v);
         }}
         onResetSeed={handleResetSeed}
@@ -253,7 +325,26 @@ export default function App() {
       />
 
       <main className="relative flex-1 overflow-hidden">
-        <FilterBar activeFilter={activeFilter} onSelect={setActiveFilter} counts={filterCounts} />
+        <FilterBar
+          activeFilter={activeFilter}
+          onSelect={setActiveFilter}
+          counts={filterCounts}
+          sidebarOpen={sidebarOpen}
+        />
+
+        {/* Tonight's Dispatch & Activity Sidebar */}
+        <ReliefSidebar
+          open={sidebarOpen}
+          pins={filteredPins}
+          selectedPinId={selectedPinId}
+          speakingPinId={speakingPinId}
+          onClose={() => setSidebarOpen(false)}
+          onSelectPin={handleSelectPinAndFocus}
+          onQuickConfirm={(id) =>
+            runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! Confidence raised.")
+          }
+          onSpeakPin={(pin) => handleSpeakItem(pin)}
+        />
 
         {/* Pick-on-Map Instruction Banner */}
         {pickLocationMode && (
@@ -276,6 +367,7 @@ export default function App() {
         <IndoreMap
           pins={filteredPins}
           selectedPinId={selectedPinId}
+          focusRequest={focusRequest}
           onSelectPin={(pin) => {
             setPlannerOpen(false);
             setSelectedPinId(pin.pinId);
@@ -289,6 +381,8 @@ export default function App() {
             showToast(`Spot set to ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`, "info");
           }}
           runPlan={runPlan}
+          sidebarOpen={sidebarOpen}
+          coldWaveActive={coldWaveActive}
         />
 
         {/* Fire-and-Forget Async Voice Job Processing Banner */}
@@ -349,6 +443,8 @@ export default function App() {
           pin={selectedPin}
           volunteer={volunteer}
           busy={actionBusy}
+          isSpeaking={speakingPinId === selectedPin?.pinId}
+          onSpeak={(pin) => handleSpeakItem(pin)}
           onClose={() => setSelectedPinId(null)}
           onConfirm={(id) => runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! Confidence raised.")}
           onClaim={(id, eta) =>
@@ -378,11 +474,16 @@ export default function App() {
           plan={runPlan}
           loading={plannerLoading}
           claiming={plannerClaiming}
+          speakingPinId={speakingPinId}
+          onSpeakStop={(stop) => handleSpeakItem(stop, `Stop number ${stop.order}.`)}
           onClose={() => setPlannerOpen(false)}
           onGeneratePlan={handleGeneratePlan}
           onClaimEntireRun={handleClaimEntireRun}
           onClearPlan={() => setRunPlan(null)}
-          onSelectStopPin={(pinId) => setSelectedPinId(pinId)}
+          onSelectStopPin={(pinId) => {
+            const match = pins.find((p) => p.pinId === pinId);
+            if (match) handleSelectPinAndFocus(match);
+          }}
         />
 
         {/* Voice Capture & WhatsApp Import Modal */}
@@ -407,14 +508,16 @@ export default function App() {
             const res = await api.createPin(volunteer, payload);
             setReviewJob(null);
             await loadPins();
-            if (res?.pin?.pinId) setSelectedPinId(res.pin.pinId);
+            if (res?.pin?.pinId) handleSelectPinAndFocus(res.pin);
             showToast("New Indore relief pin added to tonight's map!", "success");
           }}
           onMergeConfirm={async (pinId, payload) => {
             await api.confirmPin(volunteer, pinId, payload);
             setReviewJob(null);
             await loadPins();
-            setSelectedPinId(pinId);
+            const match = pins.find((p) => p.pinId === pinId);
+            if (match) handleSelectPinAndFocus(match);
+            else setSelectedPinId(pinId);
             showToast("Merged as confirmation! Confidence raised.", "success");
           }}
           onApplyPartial={async (pinId, payload) => {

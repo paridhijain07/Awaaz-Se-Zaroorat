@@ -1,32 +1,74 @@
 import React from "react";
-import { Flame, ThermometerSnowflake, Route, ShieldCheck, RotateCcw, LogOut } from "lucide-react";
+import {
+  Flame,
+  ThermometerSnowflake,
+  Route,
+  ShieldCheck,
+  RotateCcw,
+  LogOut,
+  PanelLeft,
+} from "lucide-react";
 
 export default function TopBar({
   volunteer,
   tempCelsius,
+  weatherLive,
+  coldWaveActive,
+  onToggleColdWave,
   mode,
   stats,
+  sidebarOpen,
+  onToggleSidebar,
   onOpenPlanner,
   onResetSeed,
   onLogout,
   plannerActive,
 }) {
   return (
-    <header className="relative z-[1000] flex items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0B1120]/95 px-3 py-2.5 backdrop-blur-md sm:px-5">
-      {/* Brand */}
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="relative z-[1000] flex items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0B1120]/95 px-3 py-2.5 backdrop-blur-md sm:px-4">
+      {/* Brand + Sidebar Toggle */}
+      <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          title={sidebarOpen ? "Hide Dispatch Feed" : "Show Tonight's Dispatch Feed"}
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+            sidebarOpen
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+              : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
+          }`}
+        >
+          <PanelLeft className="h-4 w-4" />
+        </button>
+
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg shadow-orange-500/25">
           <Flame className="h-5 w-5 text-slate-950" strokeWidth={2.5} />
         </div>
+
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-sm font-extrabold tracking-tight text-white sm:text-base">
               Awaaz Se Zaroorat
             </h1>
-            <span className="hidden items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-300 sm:inline-flex">
+
+            {/* Interactive Live Weather / Cold-Wave Simulator Pill */}
+            <button
+              type="button"
+              onClick={onToggleColdWave}
+              title="Click to simulate a 4°C Cold Wave and see urgency priorities surge"
+              className={`hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition sm:inline-flex ${
+                coldWaveActive
+                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200 shadow-sm shadow-cyan-500/30"
+                  : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:border-sky-400"
+              }`}
+            >
               <ThermometerSnowflake className="h-3 w-3" />
-              Indore · <span className="font-mono-num">{tempCelsius}°C</span>
-            </span>
+              <span>Indore ·</span>
+              <span className="font-mono-num">{tempCelsius}°C</span>
+              <span className="text-[10px] opacity-80">
+                {coldWaveActive ? "· Cold Wave!" : weatherLive ? "· Live" : "· Sim 4°C"}
+              </span>
+            </button>
           </div>
           <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
             <ShieldCheck className="h-3 w-3 text-emerald-400 shrink-0" />
@@ -73,7 +115,7 @@ export default function TopBar({
           }`}
         >
           <Route className="h-4 w-4" />
-          <span className="hidden xs:inline sm:inline">My Trunk Tonight</span>
+          <span className="hidden sm:inline">My Trunk Tonight</span>
           <span className="sm:hidden">Trunk</span>
         </button>
 

@@ -11,6 +11,7 @@ import {
   Quote,
   Sparkles,
   Trash2,
+  Volume2,
 } from "lucide-react";
 
 function timeAgoLabel(iso) {
@@ -26,6 +27,8 @@ export default function PinDetailSheet({
   pin,
   volunteer,
   busy,
+  isSpeaking,
+  onSpeak,
   onClose,
   onConfirm,
   onClaim,
@@ -106,13 +109,28 @@ export default function PinDetailSheet({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onSpeak(pin)}
+            title="Listen to spot summary in Hindi"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
+              isSpeaking
+                ? "border-amber-400 bg-amber-400 text-slate-950"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+            }`}
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            <span>{isSpeaking ? "Stop" : "Suno"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Body */}

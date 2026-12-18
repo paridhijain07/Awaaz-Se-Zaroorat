@@ -8,6 +8,9 @@ import {
   RefreshCw,
   MapPin,
   ShieldCheck,
+  Code2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 const GROUP_OPTIONS = ["children", "elderly", "women", "disabled"];
@@ -62,6 +65,7 @@ export default function AiReviewModal({
   const [reanalyzing, setReanalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showTrace, setShowTrace] = useState(false);
 
   useEffect(() => {
     if (!job) return;
@@ -457,6 +461,42 @@ export default function AiReviewModal({
           <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-emerald-300">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Privacy enforced: only counts, groups, and public landmarks are stored — never photos or names.</span>
+          </div>
+
+          {/* Expandable AWS Bedrock JSON & 300m Context Trace (Judge / Developer Inspector) */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70">
+            <button
+              type="button"
+              onClick={() => setShowTrace((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:text-amber-300"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Code2 className="h-3.5 w-3.5 text-sky-400" />
+                AWS Pipeline Trace · Bedrock JSON & 300m Pin Context ({job.nearbyPins?.length || 0} nearby)
+              </span>
+              {showTrace ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            {showTrace && (
+              <div className="space-y-2 border-t border-slate-800 px-3.5 py-3 font-mono-num text-[11px]">
+                <div className="text-slate-400">
+                  Pipeline: S3 Audio → Amazon Transcribe → 300m Geo-Context → Amazon Bedrock → Validator
+                </div>
+                <pre className="max-h-44 overflow-auto rounded-xl bg-[#0B1120] p-2.5 text-[10px] leading-relaxed text-emerald-300">
+                  {JSON.stringify(
+                    {
+                      nearbyPinsInjected: (job.nearbyPins || []).map((p) => ({
+                        pinId: p.pinId,
+                        area: p.areaName,
+                        distanceMeters: p.distanceMeters,
+                      })),
+                      validatedBedrockOutput: job.aiResult,
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              </div>
+            )}
           </div>
 
           {error && (

@@ -9,9 +9,13 @@ const FILTERS = [
   { id: "served", label: "Served" },
 ];
 
-export default function FilterBar({ activeFilter, onSelect, counts }) {
+export default function FilterBar({ activeFilter, onSelect, counts, sidebarOpen }) {
   return (
-    <div className="pointer-events-none absolute top-3 left-3 right-3 z-[900] flex items-center justify-between gap-2">
+    <div
+      className={`pointer-events-none absolute top-3 right-3 z-[900] flex items-center justify-between gap-2 transition-all ${
+        sidebarOpen ? "left-3 lg:left-[370px]" : "left-3"
+      }`}
+    >
       <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-700/70 bg-[#0F172A]/90 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md">
         {FILTERS.map((f) => {
           const isActive = activeFilter === f.id;
