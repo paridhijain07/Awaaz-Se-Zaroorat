@@ -4,7 +4,31 @@ Deploy the full serverless stack (**API Gateway + Lambda + S3 + Amazon Transcrib
 
 ---
 
-## 1. Prerequisites (One-Time Setup)
+## Fastest Way: 100% In-Browser with AWS CloudShell (Zero Local Installs!)
+
+You do **not** need to install AWS CLI, SAM CLI, or configure access keys on your laptop:
+
+1. Log into **AWS Console** in your browser and select **`ap-south-1` (Mumbai)** (top-right).
+2. Verify **Amazon Bedrock** works once: open **Bedrock → Playgrounds → Chat**, pick **Amazon Nova Lite (`amazon.nova-lite-v1:0`)**, and send 1 test message.
+3. Click the **`>_` CloudShell** icon in the top-right toolbar of AWS Console (free Linux terminal already logged into your AWS account with `git`, `aws`, and `sam` ready).
+4. Paste and run these commands in CloudShell:
+   ```bash
+   git clone https://github.com/paridhijain07/Awaaz-Se-Zaroorat.git
+   cd Awaaz-Se-Zaroorat/backend
+   npm install
+   sam build
+   sam deploy --guided
+   ```
+   *(If CloudShell doesn't have Node 20 or SAM pre-installed in your region, run `pip3 install --user aws-sam-cli` once.)*
+5. Copy **`ApiBaseUrl`** from the deploy output and seed live DynamoDB right from CloudShell:
+   ```bash
+   curl -X POST "<ApiBaseUrl>/api/admin/reset-seed"
+   ```
+6. Open **AWS Amplify** in the browser (Section 5 below), connect **`paridhijain07/Awaaz-Se-Zaroorat`**, set monorepo root `frontend` and `VITE_API_BASE_URL=<ApiBaseUrl>`, and click **Deploy**!
+
+---
+
+## Local Laptop Setup (Optional Alternative to CloudShell)
 
 1. **AWS Account** + **AWS Builder Center student profile** (required for Winter Hacks).
 2. **Region:** Use **`ap-south-1` (Mumbai)** (lowest latency for Indore) or **`us-east-1` (N. Virginia)** if a Bedrock model isn't enabled yet in Mumbai.
