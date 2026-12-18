@@ -13,6 +13,8 @@ import PinDetailSheet from "./components/PinDetailSheet.jsx";
 import VoiceCaptureModal from "./components/VoiceCaptureModal.jsx";
 import AiReviewModal from "./components/AiReviewModal.jsx";
 import TrunkPlannerDrawer from "./components/TrunkPlannerDrawer.jsx";
+import NightBriefModal from "./components/NightBriefModal.jsx";
+import AwsStackModal from "./components/AwsStackModal.jsx";
 
 const STORAGE_KEY = "awaaz_volunteer_v1";
 const INDORE_DEFAULT = { lat: 22.7196, lng: 75.8577 };
@@ -57,6 +59,13 @@ export default function App() {
   const [plannerLoading, setPlannerLoading] = useState(false);
   const [plannerClaiming, setPlannerClaiming] = useState(false);
   const [runPlan, setRunPlan] = useState(null);
+
+  // Fog-of-Warmth Privacy Shield, Tonight's AI Brief & AWS Stack Modal
+  const [privacyShield, setPrivacyShield] = useState(true);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [briefLoading, setBriefLoading] = useState(false);
+  const [nightBrief, setNightBrief] = useState(null);
+  const [awsModalOpen, setAwsModalOpen] = useState(false);
 
   // Toast feedback
   const [toast, setToast] = useState(null);
@@ -291,6 +300,20 @@ export default function App() {
     }
   };
 
+  const handleOpenNightBrief = async () => {
+    setBriefOpen(true);
+    setBriefLoading(true);
+    try {
+      const data = await api.fetchTonightBrief(volunteer, { tempCelsius: effectiveTempC });
+      setNightBrief(data);
+    } catch (err) {
+      showToast(err.message || "Could not generate tonight's brief", "error");
+      setBriefOpen(false);
+    } finally {
+      setBriefLoading(false);
+    }
+  };
+
   if (!volunteer) {
     return <AuthGate onJoin={handleJoin} />;
   }
@@ -303,7 +326,22 @@ export default function App() {
         weatherLive={weatherLive}
         coldWaveActive={coldWaveActive}
         onToggleColdWave={handleToggleColdWave}
+        privacyShield={privacyShield}
+        onTogglePrivacyShield={() => {
+          setPrivacyShield((prev) => {
+            const next = !prev;
+            showToast(
+              next
+                ? "Fog of Warmth ON: exact landmarks locked until a volunteer claims the spot."
+                : "Fog of Warmth OFF: showing exact landmarks on all pins.",
+              "info"
+            );
+            return next;
+          });
+        }}
         mode={backendMode}
+        onOpenAwsStack={() => setAwsModalOpen(true)}
+        onOpenNightBrief={handleOpenNightBrief}
         stats={{
           open: filterCounts.open + filterCounts.partial,
           claimed: filterCounts.claimed,
@@ -383,6 +421,7 @@ export default function App() {
           runPlan={runPlan}
           sidebarOpen={sidebarOpen}
           coldWaveActive={coldWaveActive}
+          privacyShield={privacyShield}
         />
 
         {/* Fire-and-Forget Async Voice Job Processing Banner */}
@@ -443,6 +482,7 @@ export default function App() {
           pin={selectedPin}
           volunteer={volunteer}
           busy={actionBusy}
+          privacyShield={privacyShield}
           isSpeaking={speakingPinId === selectedPin?.pinId}
           onSpeak={(pin) => handleSpeakItem(pin)}
           onClose={() => setSelectedPinId(null)}
@@ -533,6 +573,22 @@ export default function App() {
             await loadPins();
             showToast("Matched spot marked empty / moved.", "info");
           }}
+        />
+
+        {/* Tonight's AI Dispatch Brief Modal */}
+        <NightBriefModal
+          open={briefOpen}
+          loading={briefLoading}
+          brief={nightBrief}
+          onClose={() => setBriefOpen(false)}
+        />
+
+        {/* AWS Serverless Architecture & Privacy Modal */}
+        <AwsStackModal
+          open={awsModalOpen}
+          mode={backendMode}
+          pinCount={pins.length}
+          onClose={() => setAwsModalOpen(false)}
         />
       </main>
     </div>

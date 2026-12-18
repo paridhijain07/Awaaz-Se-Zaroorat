@@ -6,6 +6,7 @@ import { haversineMeters, findNearbyActivePins, findDuplicateCandidate } from ".
 import { validateAiPayload } from "../src/core/validator.mjs";
 import { parseHinglishLocally } from "../src/core/hinglishParser.mjs";
 import { planNightRun } from "../src/core/planner.mjs";
+import { buildLocalNightBrief } from "../src/core/nightBrief.mjs";
 import { createIndoreSeedPins } from "../src/seed/indorePins.mjs";
 
 test("enrichPin computes confidence boost, stale fade, and auto-expiring ghost claims", () => {
@@ -131,4 +132,16 @@ test("My Trunk Tonight planner selects optimal 2-3 stop Indore route within budg
   // First stop near Vijay Nagar should prioritize Vijay Nagar Flyover
   assert.equal(plan.stops[0].pinId, "pin_ind_04");
   assert.ok(plan.stops[0].suggestedEtaMinutes >= 35);
+});
+
+test("Tonight's AI Dispatch Brief generates Hindi speech & privacy-safe WhatsApp blast", () => {
+  const pins = createIndoreSeedPins().map((p) => enrichPin(p, { tempCelsius: 4 }));
+  const brief = buildLocalNightBrief(pins, { tempCelsius: 4, city: "Indore" });
+
+  assert.equal(brief.city, "Indore");
+  assert.equal(brief.tempCelsius, 4);
+  assert.ok(brief.spokenHindi.includes("Namaste Indore volunteers"));
+  assert.ok(brief.whatsappMessage.includes("COLD WAVE ALERT"));
+  assert.ok(brief.whatsappMessage.includes("zero photos, zero personal names"));
+  assert.ok(brief.topSpots.length === 3);
 });

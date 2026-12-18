@@ -179,6 +179,16 @@ export async function claimNightRun(volunteer, stops) {
   );
 }
 
+export async function fetchTonightBrief(volunteer, { tempCelsius = 9 } = {}) {
+  return handleJson(
+    await fetch(apiUrl("/api/brief/tonight"), {
+      method: "POST",
+      headers: getHeaders(volunteer),
+      body: JSON.stringify({ tempCelsius }),
+    })
+  );
+}
+
 export async function resetDemoSeed(volunteer) {
   return handleJson(
     await fetch(apiUrl("/api/admin/reset-seed"), {

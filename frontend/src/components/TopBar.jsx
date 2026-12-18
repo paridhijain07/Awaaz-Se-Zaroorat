@@ -7,6 +7,10 @@ import {
   RotateCcw,
   LogOut,
   PanelLeft,
+  Megaphone,
+  Lock,
+  Unlock,
+  Cloud,
 } from "lucide-react";
 
 export default function TopBar({
@@ -15,7 +19,11 @@ export default function TopBar({
   weatherLive,
   coldWaveActive,
   onToggleColdWave,
+  privacyShield,
+  onTogglePrivacyShield,
   mode,
+  onOpenAwsStack,
+  onOpenNightBrief,
   stats,
   sidebarOpen,
   onToggleSidebar,
@@ -70,20 +78,23 @@ export default function TopBar({
               </span>
             </button>
           </div>
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
             <ShieldCheck className="h-3 w-3 text-emerald-400 shrink-0" />
-            <span className="truncate">No photos or names · Volunteer: {volunteer?.name}</span>
-            {mode && (
-              <span className="hidden rounded bg-slate-800 px-1.5 py-0.2 font-mono-num text-[10px] uppercase text-slate-400 md:inline">
-                {mode}
-              </span>
-            )}
-          </p>
+            <span className="truncate">Volunteer: {volunteer?.name}</span>
+            <button
+              type="button"
+              onClick={onOpenAwsStack}
+              title="View AWS Serverless Architecture & Privacy Safeguards"
+              className="hidden items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.2 font-mono-num text-[10px] font-bold uppercase text-sky-300 transition hover:bg-sky-500/20 md:inline-flex"
+            >
+              <Cloud className="h-2.5 w-2.5" /> AWS · {mode || "local"}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Live Quick Stats (Desktop) */}
-      <div className="hidden items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 lg:flex">
+      {/* Live Quick Stats (Desktop XL) */}
+      <div className="hidden items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 xl:flex">
         <div className="flex items-center gap-1.5 text-xs">
           <span className="h-2 w-2 rounded-full bg-orange-500" />
           <span className="font-mono-num font-bold text-white">{stats.open}</span>
@@ -104,7 +115,38 @@ export default function TopBar({
       </div>
 
       {/* Right Actions */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+        {/* Fog-of-Warmth Privacy Shield Toggle */}
+        <button
+          type="button"
+          onClick={onTogglePrivacyShield}
+          title={
+            privacyShield
+              ? "Fog of Warmth ON: Unclaimed spots show 300m area zones until claimed"
+              : "Fog of Warmth OFF: Showing exact landmarks for all spots"
+          }
+          className={`hidden h-10 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition md:inline-flex ${
+            privacyShield
+              ? "border-violet-400/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
+              : "border-slate-700 bg-slate-900 text-slate-400 hover:text-white"
+          }`}
+        >
+          {privacyShield ? <Lock className="h-3.5 w-3.5 text-violet-300" /> : <Unlock className="h-3.5 w-3.5" />}
+          <span>{privacyShield ? "Privacy Shield" : "Exact View"}</span>
+        </button>
+
+        {/* Tonight's AI Dispatch Brief */}
+        <button
+          type="button"
+          onClick={onOpenNightBrief}
+          title="Generate Tonight's Spoken Hindi Brief & WhatsApp Group Message"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25 sm:text-sm"
+        >
+          <Megaphone className="h-4 w-4 text-emerald-300" />
+          <span className="hidden sm:inline">Tonight’s Brief</span>
+        </button>
+
+        {/* My Trunk Tonight */}
         <button
           type="button"
           onClick={onOpenPlanner}

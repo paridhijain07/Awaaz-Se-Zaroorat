@@ -16,6 +16,7 @@ import { enrichPin } from "./core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "./core/haversine.mjs";
 import { parseHinglishLocally } from "./core/hinglishParser.mjs";
 import { planNightRun } from "./core/planner.mjs";
+import { buildLocalNightBrief } from "./core/nightBrief.mjs";
 import { createIndoreSeedPins } from "./seed/indorePins.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -496,6 +497,14 @@ const server = http.createServer(async (req, res) => {
       }
       saveDb(db);
       return sendJson(res, 200, { claimedCount: claimedPins.length, pins: claimedPins });
+    }
+
+    // Tonight's AI Dispatch Brief (Spoken Hindi + Privacy-Safe WhatsApp Blast)
+    if (method === "POST" && pathname === "/api/brief/tonight") {
+      const body = await readJsonBody(req);
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : NIGHT_TEMP_C;
+      const brief = buildLocalNightBrief(getEnrichedPins(tempCelsius), { tempCelsius, city: "Indore" });
+      return sendJson(res, 200, brief);
     }
 
     // Reset Indore demo seed data

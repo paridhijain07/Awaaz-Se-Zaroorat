@@ -12,7 +12,13 @@ import {
   Sparkles,
   Trash2,
   Volume2,
+  Lock,
+  Unlock,
+  Navigation,
+  Home,
+  PhoneCall,
 } from "lucide-react";
+import { findNearestShelter } from "../data/indoreShelters.js";
 
 function timeAgoLabel(iso) {
   if (!iso) return "";
@@ -27,6 +33,7 @@ export default function PinDetailSheet({
   pin,
   volunteer,
   busy,
+  privacyShield,
   isSpeaking,
   onSpeak,
   onClose,
@@ -48,6 +55,10 @@ export default function PinDetailSheet({
   const status = pin.effectiveStatus;
   const confPct = Math.round((pin.confidence || 0.4) * 100);
   const isClaimedByMe = status === "claimed" && pin.activeClaim?.volunteerId === volunteer?.volunteerId;
+  const isLandmarkUnlocked = !privacyShield || status === "claimed" || status === "served";
+  const nearestShelter = findNearestShelter(pin.lat, pin.lng);
+  const hasMedicalAlert = pin.needs?.includes("medical");
+  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}&travelmode=driving`;
   const countText =
     pin.countMin == null && pin.countMax == null
       ? "Unspecified count"
@@ -101,10 +112,17 @@ export default function PinDetailSheet({
             )}
           </div>
           <h2 className="mt-2 truncate text-lg font-extrabold text-white">{pin.areaName}</h2>
-          {pin.landmarkHint && (
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <span>{pin.landmarkHint}</span>
+          {isLandmarkUnlocked ? (
+            pin.landmarkHint && (
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-300">
+                <Unlock className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>{pin.landmarkHint}</span>
+              </p>
+            )
+          ) : (
+            <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-semibold text-violet-200">
+              <Lock className="h-3 w-3 shrink-0 text-violet-300" />
+              <span>Fog of Warmth: Claim spot to unlock exact landmark & navigation</span>
             </p>
           )}
         </div>
@@ -188,6 +206,70 @@ export default function PinDetailSheet({
               {grp}
             </span>
           ))}
+        </div>
+
+        {/* Medical Escalation Banner */}
+        {hasMedicalAlert && status !== "served" && (
+          <div className="space-y-2 rounded-2xl border border-rose-500/50 bg-rose-500/15 p-3.5 text-xs">
+            <div className="flex items-center gap-2 font-extrabold text-rose-200">
+              <PhoneCall className="h-4 w-4 text-rose-400" />
+              <span>Medical Urgency Flagged — Escalate If Critical</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="tel:108"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-rose-400"
+              >
+                <PhoneCall className="h-3.5 w-3.5" /> Call 108 Ambulance
+              </a>
+              <a
+                href="tel:07312535555"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-slate-900 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
+              >
+                IMC Winter Helpline
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* 1-Tap Navigation (Unlocked when Claimed or Privacy Shield off) + Nearest Rain Basera */}
+        <div className="grid grid-cols-1 gap-2">
+          {isLandmarkUnlocked && (
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 text-xs font-extrabold text-sky-200 transition hover:bg-sky-500/25"
+            >
+              <Navigation className="h-3.5 w-3.5 text-sky-400" />
+              <span>Navigate to Exact Spot in Google Maps</span>
+            </a>
+          )}
+
+          {nearestShelter && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Home className="h-4 w-4 shrink-0 text-violet-400" />
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-violet-100">
+                    Nearest Rain Basera: {nearestShelter.name}
+                  </div>
+                  <div className="text-[11px] text-violet-200/80">
+                    <span className="font-mono-num font-bold">{nearestShelter.distanceKm} km</span> away · ~
+                    {nearestShelter.capacity} beds · {nearestShelter.helpline}
+                  </div>
+                </div>
+              </div>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&origin=${pin.lat},${pin.lng}&destination=${nearestShelter.lat},${nearestShelter.lng}&travelmode=driving`}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 rounded-lg border border-violet-400/40 bg-slate-900/90 px-2.5 py-1 text-[11px] font-bold text-violet-200 hover:bg-violet-500/20"
+              >
+                Route
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Active Claim Banner */}

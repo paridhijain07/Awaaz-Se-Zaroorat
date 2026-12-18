@@ -18,6 +18,7 @@ import {
 import { enrichPin } from "../core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "../core/haversine.mjs";
 import { planNightRun } from "../core/planner.mjs";
+import { buildLocalNightBrief } from "../core/nightBrief.mjs";
 import { runBedrockExtraction } from "./extractWithBedrock.mjs";
 import { createIndoreSeedPins } from "../seed/indorePins.mjs";
 
@@ -366,6 +367,14 @@ export async function handler(event) {
         claimed.push(enrichPin(updated));
       }
       return res(200, { claimedCount: claimed.length, pins: claimed });
+    }
+
+    // POST /api/brief/tonight (Spoken Hindi Dispatch Brief + Privacy-Safe WhatsApp Blast)
+    if (method === "POST" && path === "/api/brief/tonight") {
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : 9;
+      const pins = await listEnrichedPins(tempCelsius);
+      const brief = buildLocalNightBrief(pins, { tempCelsius, city: "Indore" });
+      return res(200, brief);
     }
 
     // POST /api/admin/reset-seed (for staging/demo resets)

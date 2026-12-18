@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { Moon, Sun, Tag } from "lucide-react";
+import { Moon, Sun, Tag, Home } from "lucide-react";
+import { INDORE_SHELTERS } from "../data/indoreShelters.js";
 
 const INDORE_CENTER = [22.7196, 75.8577];
 
@@ -137,6 +138,24 @@ function buildStartIcon() {
   });
 }
 
+function buildShelterIcon() {
+  return L.divIcon({
+    className: "awaaz-shelter-pin",
+    html: `
+      <div style="
+        width:28px;height:28px;border-radius:10px;
+        background:linear-gradient(135deg,#8B5CF6,#6366F1);
+        border:2px solid #0B1120;
+        box-shadow:0 6px 14px rgba(139,92,246,0.5);
+        display:flex;align-items:center;justify-content:center;
+        color:#FFF;font-size:13px;font-weight:900;
+      ">⌂</div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
 export default function IndoreMap({
   pins,
   selectedPinId,
@@ -148,16 +167,19 @@ export default function IndoreMap({
   runPlan,
   sidebarOpen,
   coldWaveActive,
+  privacyShield,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
   const halosLayerRef = useRef(null);
+  const sheltersLayerRef = useRef(null);
   const markersLayerRef = useRef(null);
   const routeLayerRef = useRef(null);
   const dropMarkerRef = useRef(null);
   const [darkMap, setDarkMap] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
+  const [showShelters, setShowShelters] = useState(true);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -180,6 +202,7 @@ export default function IndoreMap({
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
     halosLayerRef.current = L.layerGroup().addTo(map);
+    sheltersLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -252,6 +275,25 @@ export default function IndoreMap({
     }
   }, [draftLocation, pickLocationMode]);
 
+  // Render Indore Rain Basera (Municipal Night Shelters) overlay
+  useEffect(() => {
+    const layer = sheltersLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!showShelters) return;
+
+    for (const sh of INDORE_SHELTERS) {
+      L.marker([sh.lat, sh.lng], { icon: buildShelterIcon(), zIndexOffset: 50 })
+        .bindTooltip(
+          `<div style="font-weight:800;color:#C4B5FD;">${sh.name}</div>
+           <div style="color:#cbd5e1;font-size:11px;">${sh.type} · ~${sh.capacity} beds</div>
+           <div style="color:#94a3b8;font-size:10px;">Helpline: ${sh.helpline}</div>`,
+          { direction: "top", offset: [0, -14], className: "dark-pin-tooltip" }
+        )
+        .addTo(layer);
+    }
+  }, [showShelters]);
+
   // Render urgency heat halos + markers
   useEffect(() => {
     const markersLayer = markersLayerRef.current;
@@ -266,16 +308,20 @@ export default function IndoreMap({
     for (const pin of pins) {
       if (pin.effectiveStatus === "cleared") continue;
 
-      // Translucent urgency / need-zone halo for open & partial spots
+      const isUnclaimedProtected =
+        privacyShield && (pin.effectiveStatus === "open" || pin.effectiveStatus === "partial");
+
+      // Translucent urgency / Fog-of-Warmth 300m privacy zone halo
       if ((pin.effectiveStatus === "open" || pin.effectiveStatus === "partial") && !pin.isFaded) {
         const isHigh = pin.urgency === "high" || pin.groups?.includes("children") || pin.needs?.includes("medical");
-        const baseRadius = 180 + (pin.countMax || 3) * 32;
-        const radius = coldWaveActive ? baseRadius * 1.25 : baseRadius;
+        const baseRadius = isUnclaimedProtected ? 300 : 180 + (pin.countMax || 3) * 32;
+        const radius = coldWaveActive ? baseRadius * 1.2 : baseRadius;
         L.circle([pin.lat, pin.lng], {
           radius,
           color: pin.effectiveStatus === "partial" ? "#14B8A6" : isHigh ? "#F97316" : "#F59E0B",
-          weight: 1,
-          opacity: isHigh ? 0.35 : 0.2,
+          weight: isUnclaimedProtected ? 1.5 : 1,
+          dashArray: isUnclaimedProtected ? "6 6" : undefined,
+          opacity: isHigh ? 0.42 : 0.25,
           fillColor: pin.effectiveStatus === "partial" ? "#14B8A6" : isHigh ? "#EF4444" : "#F59E0B",
           fillOpacity: coldWaveActive ? 0.2 : isHigh ? 0.14 : 0.08,
           interactive: false,
@@ -291,12 +337,10 @@ export default function IndoreMap({
       const needsStr = (pin.needs || []).join(", ");
       const confPct = Math.round((pin.confidence || 0.4) * 100);
       marker.bindTooltip(
-        `<div style="font-weight:700;margin-bottom:2px;">${pin.areaName}</div>
+        `<div style="font-weight:700;margin-bottom:2px;">${isUnclaimedProtected ? "🔒 " : ""}${pin.areaName}</div>
          <div style="color:#cbd5e1;font-size:11px;">${formatRange(pin)} · ${needsStr || "relief needed"}</div>
-         <div style="color:#94a3b8;font-size:10px;margin-top:2px;">Priority ${pin.priorityScore}/100 · Confidence ${confPct}% · ${
-           pin.effectiveStatus === "claimed"
-             ? `Claimed (${pin.claimMinutesLeft}m left)`
-             : pin.effectiveStatus.toUpperCase()
+         <div style="color:#94a3b8;font-size:10px;margin-top:2px;">Priority ${pin.priorityScore}/100 · Confidence ${confPct}%${
+           isUnclaimedProtected ? " · Area-level until claimed" : ""
          }</div>`,
         { direction: "top", offset: [0, -16], className: "dark-pin-tooltip" }
       );
@@ -304,7 +348,7 @@ export default function IndoreMap({
       marker.on("click", () => onSelectPin(pin));
       marker.addTo(markersLayer);
     }
-  }, [pins, selectedPinId, runPlan, onSelectPin, showLabels, coldWaveActive]);
+  }, [pins, selectedPinId, runPlan, onSelectPin, showLabels, coldWaveActive, privacyShield]);
 
   // Render "My Trunk Tonight" route polyline
   useEffect(() => {
@@ -339,8 +383,22 @@ export default function IndoreMap({
     <div className="absolute inset-0 h-full w-full">
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Map Style & Labels Toggles */}
+      {/* Map Style, Shelters & Labels Toggles */}
       <div className="absolute right-3 bottom-24 z-[850] flex flex-col items-end gap-2">
+        <button
+          type="button"
+          onClick={() => setShowShelters((v) => !v)}
+          title="Toggle Indore Rain Basera (Municipal Night Shelters)"
+          className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold shadow-lg backdrop-blur-md transition ${
+            showShelters
+              ? "border-violet-400/60 bg-[#0F172A]/92 text-violet-300"
+              : "border-slate-700/80 bg-[#0F172A]/92 text-slate-400 hover:text-white"
+          }`}
+        >
+          <Home className="h-3.5 w-3.5" />
+          <span>Rain Basera</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setShowLabels((v) => !v)}
@@ -387,6 +445,9 @@ export default function IndoreMap({
         </div>
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-slate-400 opacity-50" /> Faded / Unconfirmed
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded bg-violet-500" /> IMC Rain Basera Shelter
         </div>
       </div>
     </div>

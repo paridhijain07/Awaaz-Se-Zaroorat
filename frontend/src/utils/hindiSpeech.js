@@ -63,34 +63,31 @@ export function stopSpeaking() {
   }
 }
 
-export function speakHindiSummary(item, { prefix = "", onEnd } = {}) {
+export function speakRawHindiText(text, { onEnd } = {}) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     if (onEnd) onEnd();
     return false;
   }
-
   window.speechSynthesis.cancel();
-  const text = buildNaturalHindiText(item, prefix);
-  const utterance = new SpeechSynthesisUtterance(text);
-
+  const utterance = new SpeechSynthesisUtterance(String(text || ""));
   const voices = window.speechSynthesis.getVoices();
   const preferredVoice =
     voices.find((v) => v.lang?.toLowerCase().startsWith("hi")) ||
     voices.find((v) => v.lang?.toLowerCase() === "en-in") ||
     null;
-
   if (preferredVoice) {
     utterance.voice = preferredVoice;
     utterance.lang = preferredVoice.lang;
   } else {
     utterance.lang = "hi-IN";
   }
-
   utterance.rate = 0.96;
-  utterance.pitch = 1.0;
   utterance.onend = () => onEnd && onEnd();
   utterance.onerror = () => onEnd && onEnd();
-
   window.speechSynthesis.speak(utterance);
   return true;
+}
+
+export function speakHindiSummary(item, { prefix = "", onEnd } = {}) {
+  return speakRawHindiText(buildNaturalHindiText(item, prefix), { onEnd });
 }

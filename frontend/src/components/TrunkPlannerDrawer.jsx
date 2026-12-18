@@ -265,6 +265,29 @@ export default function TrunkPlannerDrawer({
                   </button>
                 </div>
 
+                {/* 1-Tap Multi-Stop Google Maps Route */}
+                {(() => {
+                  const lastStop = plan.stops[plan.stops.length - 1];
+                  const midWaypoints = plan.stops
+                    .slice(0, -1)
+                    .map((s) => `${s.lat},${s.lng}`)
+                    .join("|");
+                  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${plan.start.lat},${plan.start.lng}&destination=${lastStop.lat},${lastStop.lng}${
+                    midWaypoints ? `&waypoints=${encodeURIComponent(midWaypoints)}` : ""
+                  }&travelmode=driving`;
+                  return (
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 text-xs font-extrabold text-sky-200 transition hover:bg-sky-500/25"
+                    >
+                      <Navigation className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Open {plan.stops.length}-Stop Route in Google Maps</span>
+                    </a>
+                  );
+                })()}
+
                 <p className="flex items-center justify-center gap-1 text-[11px] text-slate-400">
                   <Clock className="h-3 w-3 text-blue-400" /> Staggered auto-expiring ETAs prevent ghost claims.
                 </p>
