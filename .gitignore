@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment & Secrets (NEVER commit AWS keys or tokens)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+aws-exports.js
+amplifyconfiguration.json
+
+# AWS SAM & Amplify build artifacts
+.aws-sam/
+packaged.yaml
+samconfig.toml
+amplify/#current-cloud-backend/
+amplify/backend/amplify-meta.json
+
+# Local runtime data & temporary audio uploads
+backend/data/local-db.json
+backend/uploads/
+*.tmp
+
+# Frontend builds & caches
+dist/
+build/
+.vite/
+.cache/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# Internal team planning & demo scripts (keep local, do not push)
+docs/DAYWISE_TEAM_PLAN.md
+docs/INDORE_DEMO_AND_EXECUTION_PLAN.md
+internal/
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
