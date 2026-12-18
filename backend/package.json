@@ -1,0 +1,22 @@
+{
+  "name": "awaaz-se-zaroorat-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AWS Serverless + Local Parity backend for Awaaz Se Zaroorat",
+  "scripts": {
+    "dev": "node src/local-server.mjs",
+    "test": "node --test test/core.test.mjs",
+    "seed:reset": "node -e \"fetch('http://localhost:4000/api/admin/reset-seed',{method:'POST'}).then(r=>r.json()).then(console.log)\""
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.700.0",
+    "@aws-sdk/client-dynamodb": "^3.700.0",
+    "@aws-sdk/client-s3": "^3.700.0",
+    "@aws-sdk/client-transcribe": "^3.700.0",
+    "@aws-sdk/lib-dynamodb": "^3.700.0",
+    "@aws-sdk/s3-request-presigner": "^3.700.0"
+  }
+}

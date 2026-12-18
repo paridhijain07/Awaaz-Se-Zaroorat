@@ -52,3 +52,42 @@ We are building a focused, high-impact night-relief coordination app designed ar
 - **Frontend:** React + Vite + Tailwind CSS + Leaflet (dark night-mode map tiles, mobile-first glove-friendly UI), deployable to **AWS Amplify**.
 - **Backend (AWS Serverless):** **AWS SAM** deploying **API Gateway + Lambda + S3 (presigned audio uploads) + Amazon Transcribe + Amazon Bedrock + DynamoDB + Cognito**.
 - **Local Dev Mode:** Runs the exact same domain logic (`confidence`, `claim expiry`, `haversine`, `My Trunk Tonight planner`, and `Hinglish parser`) locally against a pre-seeded Indore store so frontend and demo flows work immediately before/alongside AWS deployment.
+
+---
+
+## Quick Start (Local Dev Mode — Zero AWS Setup Needed)
+
+**1. Start the local backend** (pre-seeded with 11 realistic Indore winter-night pins):
+```powershell
+cd backend
+npm run dev
+# API running on http://localhost:4000  |  Invite code: INDORE2026
+```
+
+**2. Run domain unit tests:**
+```powershell
+cd backend
+npm test
+```
+
+**3. Start the frontend** (proxies `/api` to `http://localhost:4000` automatically):
+```powershell
+cd frontend
+npm install
+npm run dev
+# Open http://localhost:5173
+```
+
+---
+
+## Deploying to AWS (SAM + Amplify)
+
+```powershell
+cd backend
+npm install
+sam build
+sam deploy --guided
+# Copy Output `ApiBaseUrl` into frontend/.env.production as VITE_API_BASE_URL
+# Connect `frontend/` in AWS Amplify Hosting (build command: npm run build, output dir: dist)
+```
+

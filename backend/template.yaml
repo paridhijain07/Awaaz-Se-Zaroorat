@@ -1,0 +1,221 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Awaaz Se Zaroorat — Serverless AWS Backend (Winter Hacks 2026)
+  API Gateway + Lambda + S3 + Amazon Transcribe + EventBridge + Amazon Bedrock + DynamoDB + Cognito
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Amazon Bedrock model ID (e.g., amazon.nova-lite-v1:0 or anthropic.claude-3-5-haiku-20241022-v1:0)
+  TranscribeMode:
+    Type: String
+    Default: multi
+    AllowedValues: [multi, hi-IN]
+    Description: "'multi' enables IdentifyMultipleLanguages (hi-IN + en-IN); 'hi-IN' forces Hindi."
+  VolunteerInviteCode:
+    Type: String
+    Default: INDORE2026
+    Description: Lightweight invite code for volunteer onboarding
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Frontend origin (set to your Amplify domain in production)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        PINS_TABLE: !Ref AwaazPinsTable
+        JOBS_TABLE: !Ref AwaazVoiceJobsTable
+        AUDIO_BUCKET: !Ref AwaazAudioBucket
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        TRANSCRIBE_MODE: !Ref TranscribeMode
+        VOLUNTEER_INVITE_CODE: !Ref VolunteerInviteCode
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+
+Resources:
+  AwaazApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,PUT,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name'"
+        AllowOrigin: !Sub "'${AllowedOrigin}'"
+
+  AwaazAudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [PUT, GET, HEAD]
+            AllowedOrigins: [!Ref AllowedOrigin]
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: AutoDeleteAudioAfter24Hours
+            Status: Enabled
+            ExpirationInDays: 1
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  AwaazPinsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pinId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pinId
+          KeyType: HASH
+
+  AwaazVoiceJobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: jobId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: jobId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  AwaazUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-volunteers'
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: false
+
+  AwaazUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref AwaazUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src/handlers/api.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AwaazPinsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AwaazVoiceJobsTable
+        - S3CrudPolicy:
+            BucketName: !Ref AwaazAudioBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:Converse
+              Resource: '*'
+      Events:
+        ApiProxy:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AwaazApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  StartTranscribeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src/handlers/startTranscribe.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AwaazVoiceJobsTable
+        - S3ReadPolicy:
+            BucketName: !Ref AwaazAudioBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+              Resource: '*'
+      Events:
+        AudioUpload:
+          Type: S3
+          Properties:
+            Bucket: !Ref AwaazAudioBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: audio/
+
+  ExtractWithBedrockFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src/handlers/extractWithBedrock.handler
+      Timeout: 45
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AwaazPinsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AwaazVoiceJobsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - transcribe:GetTranscriptionJob
+                - bedrock:InvokeModel
+                - bedrock:Converse
+              Resource: '*'
+      Events:
+        TranscribeCompleted:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source:
+                - aws.transcribe
+              detail-type:
+                - Transcribe Job State Change
+              detail:
+                TranscriptionJobStatus:
+                  - COMPLETED
+                  - FAILED
+
+Outputs:
+  ApiBaseUrl:
+    Description: API Gateway base URL for AWS Amplify (VITE_API_BASE_URL)
+    Value: !Sub 'https://${AwaazApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  AudioBucketName:
+    Description: S3 audio bucket (24h auto-expiry)
+    Value: !Ref AwaazAudioBucket
+  PinsTableName:
+    Description: DynamoDB Pins table
+    Value: !Ref AwaazPinsTable
+  CognitoUserPoolId:
+    Description: Cognito UserPool ID for volunteer authentication
+    Value: !Ref AwaazUserPool
+  CognitoUserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref AwaazUserPoolClient

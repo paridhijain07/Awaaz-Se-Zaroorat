@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "awaaz-se-zaroorat"
+resolve_s3 = true
+s3_prefix = "awaaz-se-zaroorat"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "BedrockModelId=\"amazon.nova-lite-v1:0\" TranscribeMode=\"multi\" VolunteerInviteCode=\"INDORE2026\""

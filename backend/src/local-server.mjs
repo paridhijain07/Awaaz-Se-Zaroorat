@@ -1,0 +1,519 @@
+/**
+ * Local Dev Parity Server for Awaaz Se Zaroorat.
+ * Runs the exact same REST API contract & core domain logic as the AWS SAM backend,
+ * pre-seeded with 11 Indore winter-night pins + realistic async voice job simulation.
+ *
+ * Start: node src/local-server.mjs
+ */
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+import { enrichPin } from "./core/confidence.mjs";
+import { findDuplicateCandidate, findNearbyActivePins } from "./core/haversine.mjs";
+import { parseHinglishLocally } from "./core/hinglishParser.mjs";
+import { planNightRun } from "./core/planner.mjs";
+import { createIndoreSeedPins } from "./seed/indorePins.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.resolve(__dirname, "../data");
+const UPLOADS_DIR = path.resolve(__dirname, "../uploads");
+const DB_PATH = path.join(DATA_DIR, "local-db.json");
+
+const PORT = Number(process.env.PORT || 4000);
+const INVITE_CODE = (process.env.VOLUNTEER_INVITE_CODE || "INDORE2026").toUpperCase();
+const NIGHT_TEMP_C = Number(process.env.NIGHT_TEMP_C || 9);
+
+const ALLOWED_AUDIO_MIMES = new Set([
+  "audio/webm",
+  "audio/ogg",
+  "audio/opus",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/wav",
+  "audio/x-wav",
+  "application/octet-stream",
+]);
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+function loadDb() {
+  if (fs.existsSync(DB_PATH)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(DB_PATH, "utf8"));
+      if (Array.isArray(parsed.pins) && parsed.pins.length > 0) {
+        return { pins: parsed.pins, jobs: parsed.jobs || {} };
+      }
+    } catch {
+      // fall through to fresh seed
+    }
+  }
+  const fresh = { pins: createIndoreSeedPins(), jobs: {} };
+  saveDb(fresh);
+  return fresh;
+}
+
+function saveDb(state) {
+  fs.writeFileSync(DB_PATH, JSON.stringify(state, null, 2), "utf8");
+}
+
+const db = loadDb();
+
+function sendJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 2_000_000) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error("Invalid JSON body"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function readBinaryBody(req, maxBytes = 6 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Audio file exceeds 5 MB limit"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function getVolunteer(req) {
+  return {
+    volunteerId: String(req.headers["x-volunteer-id"] || "vol_local"),
+    name: String(req.headers["x-volunteer-name"] || "Aarav").slice(0, 40),
+  };
+}
+
+function getEnrichedPins(tempCelsius = NIGHT_TEMP_C) {
+  return db.pins
+    .map((p) => enrichPin(p, { tempCelsius }))
+    .sort((a, b) => b.priorityScore - a.priorityScore);
+}
+
+async function analyzeWithAi(transcript, nearbyPins) {
+  if (process.env.USE_REAL_AWS_BEDROCK === "true") {
+    try {
+      const { runBedrockExtraction } = await import("./handlers/extractWithBedrock.mjs");
+      return await runBedrockExtraction(transcript, nearbyPins);
+    } catch (err) {
+      console.warn("Falling back to local Hinglish parser:", err.message);
+    }
+  }
+  return parseHinglishLocally(transcript, nearbyPins);
+}
+
+function guessSampleTranscript(job, nearbyPins) {
+  if (job.transcriptHint && job.transcriptHint.trim()) {
+    return job.transcriptHint.trim();
+  }
+  if (nearbyPins.length > 0) {
+    const spot = nearbyPins[0].areaName;
+    return `${spot} wale spot pe 2 kambal de diye, abhi 3-4 log aur bache hain jinko kambal chahiye.`;
+  }
+  return "Flyover ke neeche kuch 5-6 log hain, do bachche bhi hain, kambal aur khana chahiye.";
+}
+
+function triggerLocalAsyncPipeline(jobId) {
+  const job = db.jobs[jobId];
+  if (!job) return;
+
+  job.status = "transcribing";
+  job.updatedAt = new Date().toISOString();
+  saveDb(db);
+
+  // Stage 1 -> Stage 2: Transcribing -> Extracting with Bedrock
+  setTimeout(() => {
+    const current = db.jobs[jobId];
+    if (!current) return;
+    current.status = "extracting";
+    current.updatedAt = new Date().toISOString();
+    saveDb(db);
+
+    // Stage 2 -> Ready
+    setTimeout(async () => {
+      const readyJob = db.jobs[jobId];
+      if (!readyJob) return;
+
+      const enriched = getEnrichedPins();
+      const nearbyPins = findNearbyActivePins(enriched, readyJob.lat, readyJob.lng, 300);
+      const transcript = guessSampleTranscript(readyJob, nearbyPins);
+      const aiResult = await analyzeWithAi(transcript, nearbyPins);
+
+      readyJob.status = "ready";
+      readyJob.transcript = transcript;
+      readyJob.nearbyPins = nearbyPins;
+      readyJob.aiResult = aiResult;
+      readyJob.updatedAt = new Date().toISOString();
+      saveDb(db);
+    }, 650);
+  }, 650);
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+    });
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url, `http://${req.headers.host || `localhost:${PORT}`}`);
+  const pathname = url.pathname;
+  const method = req.method || "GET";
+  const volunteer = getVolunteer(req);
+  const nowIso = new Date().toISOString();
+
+  try {
+    // Health
+    if (method === "GET" && pathname === "/api/health") {
+      return sendJson(res, 200, {
+        ok: true,
+        mode: process.env.USE_REAL_AWS_BEDROCK === "true" ? "local+bedrock" : "local",
+        city: "Indore",
+        tempCelsius: NIGHT_TEMP_C,
+        pinCount: db.pins.length,
+        inviteHint: INVITE_CODE,
+      });
+    }
+
+    // Auth join
+    if (method === "POST" && pathname === "/api/auth/join") {
+      const body = await readJsonBody(req);
+      const name = String(body.name || "").trim().slice(0, 40);
+      const code = String(body.inviteCode || "").trim().toUpperCase();
+      if (!name) return sendJson(res, 400, { error: "Please enter your first name." });
+      if (code !== INVITE_CODE) {
+        return sendJson(res, 403, { error: `Invalid invite code. Use "${INVITE_CODE}" for Indore night relief.` });
+      }
+      const volunteerId = `vol_${crypto.createHash("sha1").update(name.toLowerCase()).digest("hex").slice(0, 8)}`;
+      return sendJson(res, 200, { volunteerId, name, city: "Indore" });
+    }
+
+    // Request presigned upload URL (returns local PUT endpoint mimicking S3 presigned URL)
+    if (method === "POST" && pathname === "/api/upload-url") {
+      const body = await readJsonBody(req);
+      const contentType = String(body.contentType || "audio/webm").split(";")[0].toLowerCase();
+      if (!ALLOWED_AUDIO_MIMES.has(contentType) && !contentType.startsWith("audio/")) {
+        return sendJson(res, 400, {
+          error: "Audio-only uploads allowed. Photos are strictly blocked to protect privacy.",
+        });
+      }
+
+      const ext = String(body.ext || "webm").replace(/[^a-z0-9]/gi, "").slice(0, 6) || "webm";
+      const jobId = `job_${crypto.randomBytes(5).toString("hex")}`;
+
+      db.jobs[jobId] = {
+        jobId,
+        s3Key: `audio/${jobId}.${ext}`,
+        lat: Number(body.lat) || 22.7196,
+        lng: Number(body.lng) || 75.8577,
+        source: body.source === "whatsapp_import" ? "whatsapp_import" : "mic",
+        transcriptHint: typeof body.transcriptHint === "string" ? body.transcriptHint.slice(0, 400) : "",
+        fileName: typeof body.fileName === "string" ? body.fileName.slice(0, 120) : "",
+        status: "uploaded",
+        reportedBy: volunteer,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      saveDb(db);
+
+      return sendJson(res, 200, {
+        jobId,
+        uploadUrl: `/api/local-upload/${jobId}`,
+        s3Key: `audio/${jobId}.${ext}`,
+        contentType,
+      });
+    }
+
+    // Local S3-emulated audio upload endpoint
+    const uploadMatch = pathname.match(/^\/api\/local-upload\/([^/]+)$/);
+    if (method === "PUT" && uploadMatch) {
+      const jobId = uploadMatch[1];
+      const job = db.jobs[jobId];
+      if (!job) return sendJson(res, 404, { error: "Voice job not found." });
+
+      const audioBuffer = await readBinaryBody(req);
+      const outPath = path.join(UPLOADS_DIR, path.basename(job.s3Key));
+      fs.writeFileSync(outPath, audioBuffer);
+      job.audioBytes = audioBuffer.length;
+
+      triggerLocalAsyncPipeline(jobId);
+      return sendJson(res, 200, { ok: true, jobId, bytes: audioBuffer.length });
+    }
+
+    // Poll async voice job
+    const jobMatch = pathname.match(/^\/api\/jobs\/([^/]+)$/);
+    if (method === "GET" && jobMatch) {
+      const job = db.jobs[jobMatch[1]];
+      if (!job) return sendJson(res, 404, { error: "Voice job not found." });
+      return sendJson(res, 200, job);
+    }
+
+    // Re-analyze edited transcript with context-aware AI
+    if (method === "POST" && pathname === "/api/voice/analyze") {
+      const body = await readJsonBody(req);
+      const transcript = String(body.transcript || "").trim();
+      if (!transcript) return sendJson(res, 400, { error: "Transcript is required." });
+      const lat = Number(body.lat) || 22.7196;
+      const lng = Number(body.lng) || 75.8577;
+      const nearbyPins = findNearbyActivePins(getEnrichedPins(), lat, lng, 300);
+      const aiResult = await analyzeWithAi(transcript, nearbyPins);
+      return sendJson(res, 200, { transcript, nearbyPins, aiResult });
+    }
+
+    // List pins
+    if (method === "GET" && pathname === "/api/pins") {
+      const tempCelsius = url.searchParams.get("tempC") ? Number(url.searchParams.get("tempC")) : NIGHT_TEMP_C;
+      const statusFilter = url.searchParams.get("status");
+      let pins = getEnrichedPins(tempCelsius);
+      if (statusFilter && statusFilter !== "all") {
+        pins = pins.filter((p) => p.effectiveStatus === statusFilter);
+      }
+      return sendJson(res, 200, { city: "Indore", tempCelsius, count: pins.length, pins });
+    }
+
+    // Create pin (with 100 m duplicate check)
+    if (method === "POST" && pathname === "/api/pins") {
+      const body = await readJsonBody(req);
+      const lat = Number(body.lat);
+      const lng = Number(body.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return sendJson(res, 400, { error: "Valid lat and lng are required." });
+      }
+
+      const duplicate = findDuplicateCandidate(getEnrichedPins(), lat, lng, 100);
+      if (duplicate && !body.forceNew) {
+        return sendJson(res, 409, {
+          code: "DUPLICATE_NEARBY",
+          message: `Existing spot "${duplicate.areaName}" is ${duplicate.distanceMeters}m away. Merge as confirmation instead?`,
+          duplicate,
+        });
+      }
+
+      const pin = {
+        pinId: `pin_${crypto.randomBytes(4).toString("hex")}`,
+        city: "Indore",
+        areaName: String(body.areaName || body.landmarkHint || "Indore Night Spot").slice(0, 80),
+        landmarkHint: body.landmarkHint ? String(body.landmarkHint).slice(0, 140) : "",
+        lat,
+        lng,
+        countMin: body.countMin ?? null,
+        countMax: body.countMax ?? null,
+        initialCountMin: body.countMin ?? null,
+        initialCountMax: body.countMax ?? null,
+        groups: Array.isArray(body.groups) ? body.groups : [],
+        needs: Array.isArray(body.needs) && body.needs.length > 0 ? body.needs : ["blankets"],
+        urgency: body.urgency || "medium",
+        transcript: String(body.transcript || "").slice(0, 500),
+        status: "open",
+        reportedBy: volunteer,
+        confirmations: [],
+        deliveries: [],
+        claim: null,
+        servedBy: null,
+        servedAt: null,
+        clearedAt: null,
+        createdAt: nowIso,
+        lastActivityAt: nowIso,
+      };
+      db.pins.unshift(pin);
+      saveDb(db);
+      return sendJson(res, 201, { pin: enrichPin(pin, { tempCelsius: NIGHT_TEMP_C }) });
+    }
+
+    // Pin actions
+    const actionMatch = pathname.match(/^\/api\/pins\/([^/]+)\/(confirm|claim|unclaim|partial|served|cleared)$/);
+    if (method === "POST" && actionMatch) {
+      const [, pinId, action] = actionMatch;
+      const idx = db.pins.findIndex((p) => p.pinId === pinId);
+      if (idx === -1) return sendJson(res, 404, { error: "Pin not found." });
+
+      const body = await readJsonBody(req);
+      const pin = db.pins[idx];
+
+      if (action === "confirm") {
+        pin.confirmations = [...(pin.confirmations || []), {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          at: nowIso,
+        }];
+        if (body.countMin !== undefined && body.countMin !== null) pin.countMin = Number(body.countMin);
+        if (body.countMax !== undefined && body.countMax !== null) pin.countMax = Number(body.countMax);
+        if (Array.isArray(body.needs) && body.needs.length > 0) {
+          pin.needs = [...new Set([...(pin.needs || []), ...body.needs])];
+        }
+        if (body.transcript) {
+          pin.transcript = `${pin.transcript}\n[Update · ${volunteer.name}]: ${body.transcript}`.slice(0, 800);
+        }
+        pin.lastActivityAt = nowIso;
+      } else if (action === "claim") {
+        const enriched = enrichPin(pin, { tempCelsius: NIGHT_TEMP_C });
+        if (enriched.effectiveStatus === "claimed" && enriched.activeClaim?.volunteerId !== volunteer.volunteerId) {
+          return sendJson(res, 409, {
+            error: `Already claimed by ${enriched.activeClaim.name} (${enriched.claimMinutesLeft}m left).`,
+          });
+        }
+        const etaMinutes = Math.max(15, Math.min(180, Number(body.etaMinutes) || 60));
+        pin.status = "claimed";
+        pin.claim = {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          claimedAt: nowIso,
+          expiresAt: new Date(Date.now() + etaMinutes * 60_000).toISOString(),
+          etaMinutes,
+        };
+        pin.lastActivityAt = nowIso;
+      } else if (action === "unclaim") {
+        pin.status = "open";
+        pin.claim = null;
+        pin.lastActivityAt = nowIso;
+      } else if (action === "partial") {
+        const blankets = Math.max(0, Number(body.blankets) || 0);
+        const food = Math.max(0, Number(body.food) || 0);
+        const warmClothes = Math.max(0, Number(body.warmClothes) || 0);
+        const helped = Math.max(blankets, food, warmClothes, 1);
+
+        pin.deliveries = [
+          ...(pin.deliveries || []),
+          {
+            volunteerId: volunteer.volunteerId,
+            name: volunteer.name,
+            blankets,
+            food,
+            warmClothes,
+            note: String(body.note || "").slice(0, 160),
+            at: nowIso,
+          },
+        ];
+
+        if (body.remainingMin !== undefined && body.remainingMin !== null) {
+          pin.countMin = Math.max(1, Number(body.remainingMin));
+        } else if (pin.countMin !== null) {
+          pin.countMin = Math.max(1, pin.countMin - helped);
+        }
+
+        if (body.remainingMax !== undefined && body.remainingMax !== null) {
+          pin.countMax = Math.max(pin.countMin || 1, Number(body.remainingMax));
+        } else if (pin.countMax !== null) {
+          pin.countMax = Math.max(pin.countMin || 1, pin.countMax - helped);
+        }
+
+        pin.status = "open";
+        pin.claim = null;
+        pin.lastActivityAt = nowIso;
+      } else if (action === "served") {
+        pin.status = "served";
+        pin.claim = null;
+        pin.servedBy = volunteer;
+        pin.servedAt = nowIso;
+        pin.lastActivityAt = nowIso;
+      } else if (action === "cleared") {
+        pin.status = "cleared";
+        pin.claim = null;
+        pin.clearedAt = nowIso;
+        pin.lastActivityAt = nowIso;
+      }
+
+      saveDb(db);
+      return sendJson(res, 200, { pin: enrichPin(pin, { tempCelsius: NIGHT_TEMP_C }) });
+    }
+
+    // "My Trunk Tonight" Planner
+    if (method === "POST" && pathname === "/api/planner/run") {
+      const body = await readJsonBody(req);
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : NIGHT_TEMP_C;
+      const plan = planNightRun(getEnrichedPins(tempCelsius), body);
+      return sendJson(res, 200, plan);
+    }
+
+    // Atomic 1-tap Claim Entire Run
+    if (method === "POST" && pathname === "/api/planner/claim-run") {
+      const body = await readJsonBody(req);
+      const stops = Array.isArray(body.stops) ? body.stops : [];
+      if (stops.length === 0) return sendJson(res, 400, { error: "No stops to claim." });
+
+      const claimedPins = [];
+      for (const stop of stops) {
+        const pin = db.pins.find((p) => p.pinId === stop.pinId);
+        if (!pin) continue;
+        const etaMinutes = Math.max(20, Math.min(180, Number(stop.etaMinutes) || 60));
+        pin.status = "claimed";
+        pin.claim = {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          claimedAt: nowIso,
+          expiresAt: new Date(Date.now() + etaMinutes * 60_000).toISOString(),
+          etaMinutes,
+        };
+        pin.lastActivityAt = nowIso;
+        claimedPins.push(enrichPin(pin, { tempCelsius: NIGHT_TEMP_C }));
+      }
+      saveDb(db);
+      return sendJson(res, 200, { claimedCount: claimedPins.length, pins: claimedPins });
+    }
+
+    // Reset Indore demo seed data
+    if (method === "POST" && pathname === "/api/admin/reset-seed") {
+      db.pins = createIndoreSeedPins();
+      db.jobs = {};
+      saveDb(db);
+      return sendJson(res, 200, { ok: true, seeded: db.pins.length });
+    }
+
+    return sendJson(res, 404, { error: `Route not found: ${method} ${pathname}` });
+  } catch (err) {
+    console.error("Local server error:", err);
+    return sendJson(res, 500, { error: err.message || "Internal error" });
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`\n🔥 Awaaz Se Zaroorat API listening on http://127.0.0.1:${PORT}`);
+  console.log(`   City: Indore (${NIGHT_TEMP_C}°C night) | Seeded pins: ${db.pins.length} | Invite code: ${INVITE_CODE}\n`);
+});

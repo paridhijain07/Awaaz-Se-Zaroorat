@@ -1,0 +1,385 @@
+/**
+ * AWS Lambda REST API Handler for Awaaz Se Zaroorat.
+ * Serves all /api/* routes behind Amazon API Gateway.
+ */
+
+import crypto from "node:crypto";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import {
+  DynamoDBDocumentClient,
+  ScanCommand,
+  GetCommand,
+  PutCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+
+import { enrichPin } from "../core/confidence.mjs";
+import { findDuplicateCandidate, findNearbyActivePins } from "../core/haversine.mjs";
+import { planNightRun } from "../core/planner.mjs";
+import { runBedrockExtraction } from "./extractWithBedrock.mjs";
+import { createIndoreSeedPins } from "../seed/indorePins.mjs";
+
+const s3 = new S3Client({});
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+
+const PINS_TABLE = process.env.PINS_TABLE;
+const JOBS_TABLE = process.env.JOBS_TABLE;
+const AUDIO_BUCKET = process.env.AUDIO_BUCKET;
+const INVITE_CODE = (process.env.VOLUNTEER_INVITE_CODE || "INDORE2026").toUpperCase();
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "*";
+
+const ALLOWED_AUDIO_MIMES = new Set([
+  "audio/webm",
+  "audio/ogg",
+  "audio/opus",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/m4a",
+  "audio/wav",
+  "audio/x-wav",
+]);
+
+function res(statusCode, body) {
+  return {
+    statusCode,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+    },
+    body: JSON.stringify(body),
+  };
+}
+
+function getVolunteer(event) {
+  const headers = Object.fromEntries(
+    Object.entries(event.headers || {}).map(([k, v]) => [k.toLowerCase(), v])
+  );
+  const claims = event?.requestContext?.authorizer?.claims;
+  return {
+    volunteerId: claims?.sub || headers["x-volunteer-id"] || "vol_guest",
+    name: claims?.name || headers["x-volunteer-name"] || "Volunteer",
+  };
+}
+
+function parseBody(event) {
+  if (!event.body) return {};
+  try {
+    return typeof event.body === "string" ? JSON.parse(event.body) : event.body;
+  } catch {
+    return {};
+  }
+}
+
+async function listEnrichedPins(tempCelsius = 9) {
+  const scan = await ddb.send(new ScanCommand({ TableName: PINS_TABLE }));
+  return (scan.Items || [])
+    .map((p) => enrichPin(p, { tempCelsius }))
+    .sort((a, b) => b.priorityScore - a.priorityScore);
+}
+
+export async function handler(event) {
+  const method = event.httpMethod || "GET";
+  if (method === "OPTIONS") return res(204, {});
+
+  const rawPath = event.path || "/";
+  const path = rawPath.replace(/^\/prod/, "");
+  const query = event.queryStringParameters || {};
+  const body = parseBody(event);
+  const volunteer = getVolunteer(event);
+  const nowIso = new Date().toISOString();
+
+  try {
+    // GET /api/health
+    if (method === "GET" && path === "/api/health") {
+      return res(200, {
+        ok: true,
+        mode: "aws",
+        city: "Indore",
+        tempCelsius: 9,
+        services: ["S3", "Transcribe", "EventBridge", "Bedrock", "Lambda", "DynamoDB", "Cognito"],
+      });
+    }
+
+    // POST /api/auth/join
+    if (method === "POST" && path === "/api/auth/join") {
+      const code = String(body.inviteCode || "").trim().toUpperCase();
+      const name = String(body.name || "").trim().slice(0, 40);
+      if (!name) return res(400, { error: "Please enter your name." });
+      if (code !== INVITE_CODE) return res(403, { error: "Invalid volunteer invite code." });
+      const volunteerId = `vol_${crypto.createHash("sha1").update(name.toLowerCase()).digest("hex").slice(0, 8)}`;
+      return res(200, { volunteerId, name, city: "Indore" });
+    }
+
+    // POST /api/upload-url
+    if (method === "POST" && path === "/api/upload-url") {
+      const contentType = String(body.contentType || "audio/webm").split(";")[0].toLowerCase();
+      if (!ALLOWED_AUDIO_MIMES.has(contentType)) {
+        return res(400, { error: "Audio-only uploads allowed. Photos are strictly blocked for privacy." });
+      }
+      const ext = String(body.ext || "webm").replace(/[^a-z0-9]/gi, "").slice(0, 6) || "webm";
+      const jobId = `job_${crypto.randomBytes(5).toString("hex")}`;
+      const s3Key = `audio/${jobId}.${ext}`;
+      const ttl = Math.floor(Date.now() / 1000) + 86400;
+
+      const uploadUrl = await getSignedUrl(
+        s3,
+        new PutObjectCommand({
+          Bucket: AUDIO_BUCKET,
+          Key: s3Key,
+          ContentType: contentType,
+        }),
+        { expiresIn: 300 }
+      );
+
+      await ddb.send(
+        new PutCommand({
+          TableName: JOBS_TABLE,
+          Item: {
+            jobId,
+            s3Key,
+            lat: Number(body.lat) || 22.7196,
+            lng: Number(body.lng) || 75.8577,
+            source: body.source === "whatsapp_import" ? "whatsapp_import" : "mic",
+            status: "uploaded",
+            reportedBy: volunteer,
+            createdAt: nowIso,
+            ttl,
+          },
+        })
+      );
+
+      return res(200, { jobId, uploadUrl, s3Key, contentType });
+    }
+
+    // GET /api/jobs/{jobId}
+    const jobMatch = path.match(/^\/api\/jobs\/([^/]+)$/);
+    if (method === "GET" && jobMatch) {
+      const jobId = jobMatch[1];
+      const itemRes = await ddb.send(new GetCommand({ TableName: JOBS_TABLE, Key: { jobId } }));
+      if (!itemRes.Item) return res(404, { error: "Voice job not found." });
+      return res(200, itemRes.Item);
+    }
+
+    // POST /api/voice/analyze (direct transcript -> Bedrock context-aware extraction)
+    if (method === "POST" && path === "/api/voice/analyze") {
+      const transcript = String(body.transcript || "").trim();
+      if (!transcript) return res(400, { error: "Transcript is required." });
+      const lat = Number(body.lat) || 22.7196;
+      const lng = Number(body.lng) || 75.8577;
+      const pins = await listEnrichedPins();
+      const nearbyPins = findNearbyActivePins(pins, lat, lng, 300);
+      const aiResult = await runBedrockExtraction(transcript, nearbyPins);
+      return res(200, { transcript, nearbyPins, aiResult });
+    }
+
+    // GET /api/pins
+    if (method === "GET" && path === "/api/pins") {
+      const tempCelsius = query.tempC ? Number(query.tempC) : 9;
+      let pins = await listEnrichedPins(tempCelsius);
+      if (query.status && query.status !== "all") {
+        pins = pins.filter((p) => p.effectiveStatus === query.status);
+      }
+      return res(200, { city: "Indore", tempCelsius, count: pins.length, pins });
+    }
+
+    // POST /api/pins
+    if (method === "POST" && path === "/api/pins") {
+      const lat = Number(body.lat);
+      const lng = Number(body.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return res(400, { error: "Valid lat and lng are required." });
+      }
+      const existing = await listEnrichedPins();
+      const duplicate = findDuplicateCandidate(existing, lat, lng, 100);
+      if (duplicate && !body.forceNew) {
+        return res(409, {
+          code: "DUPLICATE_NEARBY",
+          message: `Existing spot "${duplicate.areaName}" is ${duplicate.distanceMeters}m away. Merge as confirmation?`,
+          duplicate,
+        });
+      }
+
+      const pinId = `pin_${crypto.randomBytes(4).toString("hex")}`;
+      const pin = {
+        pinId,
+        city: "Indore",
+        areaName: String(body.areaName || body.landmarkHint || "Indore Spot").slice(0, 80),
+        landmarkHint: body.landmarkHint ? String(body.landmarkHint).slice(0, 140) : "",
+        lat,
+        lng,
+        countMin: body.countMin ?? null,
+        countMax: body.countMax ?? null,
+        initialCountMin: body.countMin ?? null,
+        initialCountMax: body.countMax ?? null,
+        groups: Array.isArray(body.groups) ? body.groups : [],
+        needs: Array.isArray(body.needs) && body.needs.length > 0 ? body.needs : ["blankets"],
+        urgency: body.urgency || "medium",
+        transcript: String(body.transcript || "").slice(0, 500),
+        status: "open",
+        reportedBy: volunteer,
+        confirmations: [],
+        deliveries: [],
+        claim: null,
+        servedBy: null,
+        servedAt: null,
+        clearedAt: null,
+        createdAt: nowIso,
+        lastActivityAt: nowIso,
+      };
+      await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: pin }));
+      return res(201, { pin: enrichPin(pin) });
+    }
+
+    // Pin action routes: /api/pins/{id}/{action}
+    const actionMatch = path.match(/^\/api\/pins\/([^/]+)\/(confirm|claim|unclaim|partial|served|cleared)$/);
+    if (method === "POST" && actionMatch) {
+      const [, pinId, action] = actionMatch;
+      const existingRes = await ddb.send(new GetCommand({ TableName: PINS_TABLE, Key: { pinId } }));
+      const pin = existingRes.Item;
+      if (!pin) return res(404, { error: "Pin not found." });
+
+      if (action === "confirm") {
+        const confirmations = Array.isArray(pin.confirmations) ? [...pin.confirmations] : [];
+        confirmations.push({ volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso });
+        const updated = {
+          ...pin,
+          confirmations,
+          countMin: body.countMin !== undefined ? body.countMin : pin.countMin,
+          countMax: body.countMax !== undefined ? body.countMax : pin.countMax,
+          needs: Array.isArray(body.needs) && body.needs.length > 0 ? [...new Set([...(pin.needs || []), ...body.needs])] : pin.needs,
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+
+      if (action === "claim") {
+        const enriched = enrichPin(pin);
+        if (enriched.effectiveStatus === "claimed" && enriched.activeClaim?.volunteerId !== volunteer.volunteerId) {
+          return res(409, { error: `Already claimed by ${enriched.activeClaim.name} (${enriched.claimMinutesLeft}m left).` });
+        }
+        const etaMinutes = Math.max(15, Math.min(180, Number(body.etaMinutes) || 60));
+        const expiresAt = new Date(Date.now() + etaMinutes * 60_000).toISOString();
+        const updated = {
+          ...pin,
+          status: "claimed",
+          claim: { volunteerId: volunteer.volunteerId, name: volunteer.name, claimedAt: nowIso, expiresAt, etaMinutes },
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+
+      if (action === "unclaim") {
+        const updated = { ...pin, status: "open", claim: null, lastActivityAt: nowIso };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+
+      if (action === "partial") {
+        const blankets = Math.max(0, Number(body.blankets) || 0);
+        const food = Math.max(0, Number(body.food) || 0);
+        const warmClothes = Math.max(0, Number(body.warmClothes) || 0);
+        const helped = Math.max(blankets, food, warmClothes, 1);
+        const deliveries = [...(pin.deliveries || []), {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          blankets,
+          food,
+          warmClothes,
+          note: String(body.note || "").slice(0, 160),
+          at: nowIso,
+        }];
+        const newMin = body.remainingMin !== undefined ? body.remainingMin : (pin.countMin !== null ? Math.max(1, pin.countMin - helped) : null);
+        const newMax = body.remainingMax !== undefined ? body.remainingMax : (pin.countMax !== null ? Math.max(1, pin.countMax - helped) : null);
+        const updated = {
+          ...pin,
+          status: "open",
+          claim: null,
+          countMin: newMin,
+          countMax: newMax,
+          deliveries,
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+
+      if (action === "served") {
+        const updated = {
+          ...pin,
+          status: "served",
+          claim: null,
+          servedBy: volunteer,
+          servedAt: nowIso,
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+
+      if (action === "cleared") {
+        const updated = {
+          ...pin,
+          status: "cleared",
+          claim: null,
+          clearedAt: nowIso,
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        return res(200, { pin: enrichPin(updated) });
+      }
+    }
+
+    // POST /api/planner/run
+    if (method === "POST" && path === "/api/planner/run") {
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : 9;
+      const pins = await listEnrichedPins(tempCelsius);
+      const plan = planNightRun(pins, body);
+      return res(200, plan);
+    }
+
+    // POST /api/planner/claim-run
+    if (method === "POST" && path === "/api/planner/claim-run") {
+      const stops = Array.isArray(body.stops) ? body.stops : [];
+      if (stops.length === 0) return res(400, { error: "No stops provided." });
+      const claimed = [];
+      for (const stop of stops) {
+        const existingRes = await ddb.send(new GetCommand({ TableName: PINS_TABLE, Key: { pinId: stop.pinId } }));
+        const pin = existingRes.Item;
+        if (!pin) continue;
+        const etaMinutes = Math.max(20, Math.min(180, Number(stop.etaMinutes) || 60));
+        const expiresAt = new Date(Date.now() + etaMinutes * 60_000).toISOString();
+        const updated = {
+          ...pin,
+          status: "claimed",
+          claim: { volunteerId: volunteer.volunteerId, name: volunteer.name, claimedAt: nowIso, expiresAt, etaMinutes },
+          lastActivityAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
+        claimed.push(enrichPin(updated));
+      }
+      return res(200, { claimedCount: claimed.length, pins: claimed });
+    }
+
+    // POST /api/admin/reset-seed (for staging/demo resets)
+    if (method === "POST" && path === "/api/admin/reset-seed") {
+      const seeds = createIndoreSeedPins();
+      for (const item of seeds) {
+        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: item }));
+      }
+      return res(200, { ok: true, seeded: seeds.length });
+    }
+
+    return res(404, { error: `Route not found: ${method} ${path}` });
+  } catch (err) {
+    console.error("API error:", err);
+    return res(500, { error: "Internal server error", details: err.message });
+  }
+}
