@@ -375,11 +375,22 @@ const server = http.createServer(async (req, res) => {
       const pin = db.pins[idx];
 
       if (action === "confirm") {
-        pin.confirmations = [...(pin.confirmations || []), {
-          volunteerId: volunteer.volunteerId,
-          name: volunteer.name,
-          at: nowIso,
-        }];
+        const confirmations = Array.isArray(pin.confirmations) ? [...pin.confirmations] : [];
+        const hasFieldUpdate =
+          (body.countMin !== undefined && body.countMin !== null) ||
+          (body.countMax !== undefined && body.countMax !== null) ||
+          (Array.isArray(body.needs) && body.needs.length > 0) ||
+          Boolean(body.transcript);
+        const existingIdx = confirmations.findIndex((c) => c.volunteerId === volunteer.volunteerId);
+        if (existingIdx !== -1 && !hasFieldUpdate) {
+          return sendJson(res, 409, { error: "You have already confirmed this spot." });
+        }
+        if (existingIdx !== -1) {
+          confirmations[existingIdx] = { volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso };
+        } else {
+          confirmations.push({ volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso });
+        }
+        pin.confirmations = confirmations;
         if (body.countMin !== undefined && body.countMin !== null) pin.countMin = Number(body.countMin);
         if (body.countMax !== undefined && body.countMax !== null) pin.countMax = Number(body.countMax);
         if (Array.isArray(body.needs) && body.needs.length > 0) {

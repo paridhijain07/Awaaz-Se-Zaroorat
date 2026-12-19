@@ -163,3 +163,24 @@ test("applyLocationPrivacy strips landmarkHint and fuzzes coordinates for unclai
   assert.equal(unlockedClaimed.locationPrecision, "exact");
   assert.equal(unlockedClaimed.lat, claimedPin.lat);
 });
+
+test("enrichPin deduplicates repeated confirmations from the same volunteer", () => {
+  const now = new Date("2026-12-19T22:00:00+05:30");
+  const spamPin = enrichPin(
+    {
+      pinId: "pin_spam",
+      status: "open",
+      confirmations: [
+        { volunteerId: "vol_same", name: "Same", at: now.toISOString() },
+        { volunteerId: "vol_same", name: "Same", at: now.toISOString() },
+        { volunteerId: "vol_same", name: "Same", at: now.toISOString() },
+      ],
+      deliveries: [],
+      createdAt: now.toISOString(),
+      lastActivityAt: now.toISOString(),
+    },
+    { now, tempCelsius: 9 }
+  );
+  // Base 0.40 + 1 unique confirmer (0.15) + tonight bonus (0.10) = 0.65 (NOT 0.95)
+  assert.equal(spamPin.confidence, 0.65);
+});

@@ -42,7 +42,11 @@ export function enrichPin(pin, options = {}) {
   const daysSinceActivity = hoursSinceActivity / 24;
 
   const base = 0.4;
-  const confirmBoost = Math.min(0.45, confirmations.length * 0.15);
+  // Deduplicate confirmations per volunteer so one user cannot inflate confidence
+  const uniqueConfirmers = new Set(
+    confirmations.map((c) => c?.volunteerId || c?.name || "").filter(Boolean)
+  ).size;
+  const confirmBoost = Math.min(0.45, uniqueConfirmers * 0.15);
   const tonightBonus = hoursSinceActivity <= 8 ? 0.1 : 0;
   const agePenalty = Math.max(0, (daysSinceActivity - 0.33) * 0.12);
 

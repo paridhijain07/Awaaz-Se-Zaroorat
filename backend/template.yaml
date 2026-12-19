@@ -18,6 +18,11 @@ Parameters:
     Type: String
     Default: INDORE2026
     Description: Lightweight invite code for volunteer onboarding
+  AdminResetSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Secret header (X-Admin-Secret) required for POST /api/admin/reset-seed; leave blank to disable remote reset
   AllowedOrigin:
     Type: String
     Default: '*'
@@ -38,6 +43,7 @@ Globals:
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         TRANSCRIBE_MODE: !Ref TranscribeMode
         VOLUNTEER_INVITE_CODE: !Ref VolunteerInviteCode
+        ADMIN_RESET_SECRET: !Ref AdminResetSecret
         ALLOWED_ORIGIN: !Ref AllowedOrigin
 
 Resources:
@@ -47,7 +53,7 @@ Resources:
       StageName: prod
       Cors:
         AllowMethods: "'GET,POST,PUT,OPTIONS'"
-        AllowHeaders: "'Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name'"
+        AllowHeaders: "'Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name,X-Admin-Secret'"
         AllowOrigin: !Sub "'${AllowedOrigin}'"
 
   AwaazAudioBucket:

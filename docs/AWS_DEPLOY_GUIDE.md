@@ -20,9 +20,9 @@ You do **not** need to install AWS CLI, SAM CLI, or configure access keys on you
    sam deploy --guided
    ```
    *(If CloudShell doesn't have Node 20 or SAM pre-installed in your region, run `pip3 install --user aws-sam-cli` once.)*
-5. Copy **`ApiBaseUrl`** from the deploy output and seed live DynamoDB right from CloudShell:
+5. Copy **`ApiBaseUrl`** from the deploy output and seed live DynamoDB right from CloudShell (using the `AdminResetSecret` you chose during `sam deploy --guided`):
    ```bash
-   curl -X POST "<ApiBaseUrl>/api/admin/reset-seed"
+   curl -X POST -H "X-Admin-Secret: <your-admin-secret>" "<ApiBaseUrl>/api/admin/reset-seed"
    ```
 6. Open **AWS Amplify** in the browser (Section 5 below), connect **`paridhijain07/Awaaz-Se-Zaroorat`**, set monorepo root `frontend` and `VITE_API_BASE_URL=<ApiBaseUrl>`, and click **Deploy**!
 
@@ -82,6 +82,7 @@ Use these answers during `sam deploy --guided`:
 | Parameter `BedrockModelId` | `amazon.nova-lite-v1:0` *(or your verified model ID)* |
 | Parameter `TranscribeMode` | `multi` *(uses `hi-IN` + `en-IN`; switch to `hi-IN` if Hinglish audio works better)* |
 | Parameter `VolunteerInviteCode` | `INDORE2026` |
+| Parameter `AdminResetSecret` | Choose a strong secret (e.g., `demo-reset-9482`) for seeding DynamoDB; leave blank to disable remote reset |
 | Parameter `AllowedOrigin` | `*` *(tighten to your Amplify URL later)* |
 | Confirm changes before deploy | `Y` |
 | Allow SAM CLI IAM role creation | `Y` |
@@ -104,7 +105,7 @@ Replace `<API_BASE_URL>` with your SAM output URL:
 Invoke-RestMethod "<API_BASE_URL>/api/health"
 
 # 2. Seed all 11 Indore winter-night pins into live DynamoDB
-Invoke-RestMethod -Method Post -Uri "<API_BASE_URL>/api/admin/reset-seed"
+Invoke-RestMethod -Method Post -Headers @{ "X-Admin-Secret" = "<your-admin-secret>" } -Uri "<API_BASE_URL>/api/admin/reset-seed"
 
 # 3. Verify live Amazon Bedrock extraction on Hinglish
 Invoke-RestMethod -Method Post -Uri "<API_BASE_URL>/api/voice/analyze" `

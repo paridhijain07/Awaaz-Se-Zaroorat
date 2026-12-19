@@ -29,6 +29,7 @@ const PINS_TABLE = process.env.PINS_TABLE;
 const JOBS_TABLE = process.env.JOBS_TABLE;
 const AUDIO_BUCKET = process.env.AUDIO_BUCKET;
 const INVITE_CODE = (process.env.VOLUNTEER_INVITE_CODE || "INDORE2026").toUpperCase();
+const ADMIN_RESET_SECRET = (process.env.ADMIN_RESET_SECRET || "").trim();
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "*";
 
 const ALLOWED_AUDIO_MIMES = new Set([
@@ -50,7 +51,7 @@ function res(statusCode, body) {
     headers: {
       "Content-Type": "application/json",
       "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Volunteer-Id,X-Volunteer-Name,X-Admin-Secret",
       "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
     },
     body: JSON.stringify(body),
@@ -248,13 +249,29 @@ export async function handler(event) {
 
       if (action === "confirm") {
         const confirmations = Array.isArray(pin.confirmations) ? [...pin.confirmations] : [];
-        confirmations.push({ volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso });
+        const hasFieldUpdate =
+          body.countMin !== undefined ||
+          body.countMax !== undefined ||
+          (Array.isArray(body.needs) && body.needs.length > 0) ||
+          Boolean(body.transcript);
+        const existingIdx = confirmations.findIndex((c) => c.volunteerId === volunteer.volunteerId);
+        if (existingIdx !== -1 && !hasFieldUpdate) {
+          return res(409, { error: "You have already confirmed this spot." });
+        }
+        if (existingIdx !== -1) {
+          confirmations[existingIdx] = { volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso };
+        } else {
+          confirmations.push({ volunteerId: volunteer.volunteerId, name: volunteer.name, at: nowIso });
+        }
         const updated = {
           ...pin,
           confirmations,
           countMin: body.countMin !== undefined ? body.countMin : pin.countMin,
           countMax: body.countMax !== undefined ? body.countMax : pin.countMax,
-          needs: Array.isArray(body.needs) && body.needs.length > 0 ? [...new Set([...(pin.needs || []), ...body.needs])] : pin.needs,
+          needs:
+            Array.isArray(body.needs) && body.needs.length > 0
+              ? [...new Set([...(pin.needs || []), ...body.needs])]
+              : pin.needs,
           lastActivityAt: nowIso,
         };
         await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
@@ -262,20 +279,43 @@ export async function handler(event) {
       }
 
       if (action === "claim") {
-        const enriched = enrichPin(pin);
-        if (enriched.effectiveStatus === "claimed" && enriched.activeClaim?.volunteerId !== volunteer.volunteerId) {
-          return res(409, { error: `Already claimed by ${enriched.activeClaim.name} (${enriched.claimMinutesLeft}m left).` });
-        }
         const etaMinutes = Math.max(15, Math.min(180, Number(body.etaMinutes) || 60));
         const expiresAt = new Date(Date.now() + etaMinutes * 60_000).toISOString();
-        const updated = {
-          ...pin,
-          status: "claimed",
-          claim: { volunteerId: volunteer.volunteerId, name: volunteer.name, claimedAt: nowIso, expiresAt, etaMinutes },
-          lastActivityAt: nowIso,
+        const claimObj = {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          claimedAt: nowIso,
+          expiresAt,
+          etaMinutes,
         };
-        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
-        return res(200, { pin: enrichPin(updated) });
+        try {
+          const upd = await ddb.send(
+            new UpdateCommand({
+              TableName: PINS_TABLE,
+              Key: { pinId },
+              UpdateExpression: "SET #s = :claimed, #c = :claimObj, lastActivityAt = :nowIso",
+              ConditionExpression:
+                "attribute_exists(pinId) AND #s <> :served AND #s <> :cleared AND (#s <> :claimed OR attribute_not_exists(#c) OR #c = :nullVal OR #c.expiresAt <= :nowIso OR #c.volunteerId = :vid)",
+              ExpressionAttributeNames: { "#s": "status", "#c": "claim" },
+              ExpressionAttributeValues: {
+                ":claimed": "claimed",
+                ":served": "served",
+                ":cleared": "cleared",
+                ":claimObj": claimObj,
+                ":nowIso": nowIso,
+                ":vid": volunteer.volunteerId,
+                ":nullVal": null,
+              },
+              ReturnValues: "ALL_NEW",
+            })
+          );
+          return res(200, { pin: enrichPin(upd.Attributes) });
+        } catch (err) {
+          if (err.name === "ConditionalCheckFailedException") {
+            return res(409, { error: "Spot is already claimed by another volunteer or already served." });
+          }
+          throw err;
+        }
       }
 
       if (action === "unclaim") {
@@ -347,27 +387,53 @@ export async function handler(event) {
       return res(200, plan);
     }
 
-    // POST /api/planner/claim-run
+    // POST /api/planner/claim-run (atomic conditional claim per stop)
     if (method === "POST" && path === "/api/planner/claim-run") {
       const stops = Array.isArray(body.stops) ? body.stops : [];
       if (stops.length === 0) return res(400, { error: "No stops provided." });
       const claimed = [];
+      const skippedPinIds = [];
       for (const stop of stops) {
-        const existingRes = await ddb.send(new GetCommand({ TableName: PINS_TABLE, Key: { pinId: stop.pinId } }));
-        const pin = existingRes.Item;
-        if (!pin) continue;
         const etaMinutes = Math.max(20, Math.min(180, Number(stop.etaMinutes) || 60));
         const expiresAt = new Date(Date.now() + etaMinutes * 60_000).toISOString();
-        const updated = {
-          ...pin,
-          status: "claimed",
-          claim: { volunteerId: volunteer.volunteerId, name: volunteer.name, claimedAt: nowIso, expiresAt, etaMinutes },
-          lastActivityAt: nowIso,
+        const claimObj = {
+          volunteerId: volunteer.volunteerId,
+          name: volunteer.name,
+          claimedAt: nowIso,
+          expiresAt,
+          etaMinutes,
         };
-        await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: updated }));
-        claimed.push(enrichPin(updated));
+        try {
+          const upd = await ddb.send(
+            new UpdateCommand({
+              TableName: PINS_TABLE,
+              Key: { pinId: stop.pinId },
+              UpdateExpression: "SET #s = :claimed, #c = :claimObj, lastActivityAt = :nowIso",
+              ConditionExpression:
+                "attribute_exists(pinId) AND #s <> :served AND #s <> :cleared AND (#s <> :claimed OR attribute_not_exists(#c) OR #c = :nullVal OR #c.expiresAt <= :nowIso OR #c.volunteerId = :vid)",
+              ExpressionAttributeNames: { "#s": "status", "#c": "claim" },
+              ExpressionAttributeValues: {
+                ":claimed": "claimed",
+                ":served": "served",
+                ":cleared": "cleared",
+                ":claimObj": claimObj,
+                ":nowIso": nowIso,
+                ":vid": volunteer.volunteerId,
+                ":nullVal": null,
+              },
+              ReturnValues: "ALL_NEW",
+            })
+          );
+          claimed.push(enrichPin(upd.Attributes));
+        } catch (err) {
+          if (err.name === "ConditionalCheckFailedException") {
+            skippedPinIds.push(stop.pinId);
+          } else {
+            throw err;
+          }
+        }
       }
-      return res(200, { claimedCount: claimed.length, pins: claimed });
+      return res(200, { claimedCount: claimed.length, skippedPinIds, pins: claimed });
     }
 
     // POST /api/brief/tonight (Spoken Hindi Dispatch Brief + Privacy-Safe WhatsApp Blast)
@@ -378,8 +444,17 @@ export async function handler(event) {
       return res(200, brief);
     }
 
-    // POST /api/admin/reset-seed (for staging/demo resets)
+    // POST /api/admin/reset-seed (protected by X-Admin-Secret in AWS mode)
     if (method === "POST" && path === "/api/admin/reset-seed") {
+      const headers = Object.fromEntries(
+        Object.entries(event.headers || {}).map(([k, v]) => [k.toLowerCase(), v])
+      );
+      if (!ADMIN_RESET_SECRET) {
+        return res(403, { error: "Admin reset is disabled. Configure AdminResetSecret parameter to enable." });
+      }
+      if (headers["x-admin-secret"] !== ADMIN_RESET_SECRET) {
+        return res(403, { error: "Forbidden: invalid X-Admin-Secret header." });
+      }
       const seeds = createIndoreSeedPins();
       for (const item of seeds) {
         await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: item }));
