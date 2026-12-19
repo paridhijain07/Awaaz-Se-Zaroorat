@@ -91,3 +91,46 @@ export function enrichPin(pin, options = {}) {
     priorityScore,
   };
 }
+
+function deterministicHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Server-side Fog-of-Warmth enforcement:
+ * Unclaimed open/partial pins never expose exact street coordinates or landmarkHint
+ * to the browser. Coordinates are shifted deterministically within ~180m and
+ * landmarkHint is redacted until a volunteer claims the spot.
+ */
+export function applyLocationPrivacy(enrichedPin, { privacyEnabled = true } = {}) {
+  const status = enrichedPin.effectiveStatus || enrichedPin.status;
+  const shouldMask = privacyEnabled && (status === "open" || status === "partial");
+
+  if (!shouldMask) {
+    return {
+      ...enrichedPin,
+      locationPrecision: "exact",
+      landmarkLocked: false,
+    };
+  }
+
+  const hash = deterministicHash(String(enrichedPin.pinId || "pin"));
+  const angle = ((hash % 360) * Math.PI) / 180;
+  const distDeg = 0.0014 + ((hash % 60) / 100) * 0.0005; // ~150-210m area offset
+  const fuzzedLat = Number((enrichedPin.lat + Math.sin(angle) * distDeg).toFixed(4));
+  const fuzzedLng = Number((enrichedPin.lng + Math.cos(angle) * distDeg).toFixed(4));
+
+  return {
+    ...enrichedPin,
+    lat: fuzzedLat,
+    lng: fuzzedLng,
+    landmarkHint: null,
+    locationPrecision: "area",
+    landmarkLocked: true,
+  };
+}

@@ -39,8 +39,8 @@ export async function joinVolunteer(name, inviteCode) {
   );
 }
 
-export async function fetchPins(volunteer, { status = "all", tempC = 9 } = {}) {
-  const qs = new URLSearchParams({ status, tempC: String(tempC) });
+export async function fetchPins(volunteer, { status = "all", tempC = 9, privacy = true } = {}) {
+  const qs = new URLSearchParams({ status, tempC: String(tempC), privacy: String(privacy) });
   return handleJson(
     await fetch(apiUrl(`/api/pins?${qs.toString()}`), {
       headers: getHeaders(volunteer),

@@ -12,9 +12,10 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-import { enrichPin } from "./core/confidence.mjs";
+import { enrichPin, applyLocationPrivacy } from "./core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "./core/haversine.mjs";
 import { parseHinglishLocally } from "./core/hinglishParser.mjs";
+import { makeFallbackAiResult } from "./core/validator.mjs";
 import { planNightRun } from "./core/planner.mjs";
 import { buildLocalNightBrief } from "./core/nightBrief.mjs";
 import { createIndoreSeedPins } from "./seed/indorePins.mjs";
@@ -146,17 +147,6 @@ async function analyzeWithAi(transcript, nearbyPins) {
   return parseHinglishLocally(transcript, nearbyPins);
 }
 
-function guessSampleTranscript(job, nearbyPins) {
-  if (job.transcriptHint && job.transcriptHint.trim()) {
-    return job.transcriptHint.trim();
-  }
-  if (nearbyPins.length > 0) {
-    const spot = nearbyPins[0].areaName;
-    return `${spot} wale spot pe 2 kambal de diye, abhi 3-4 log aur bache hain jinko kambal chahiye.`;
-  }
-  return "Flyover ke neeche kuch 5-6 log hain, do bachche bhi hain, kambal aur khana chahiye.";
-}
-
 function triggerLocalAsyncPipeline(jobId) {
   const job = db.jobs[jobId];
   if (!job) return;
@@ -165,7 +155,7 @@ function triggerLocalAsyncPipeline(jobId) {
   job.updatedAt = new Date().toISOString();
   saveDb(db);
 
-  // Stage 1 -> Stage 2: Transcribing -> Extracting with Bedrock
+  // Stage 1 -> Stage 2: Transcribing -> Extracting
   setTimeout(() => {
     const current = db.jobs[jobId];
     if (!current) return;
@@ -173,15 +163,20 @@ function triggerLocalAsyncPipeline(jobId) {
     current.updatedAt = new Date().toISOString();
     saveDb(db);
 
-    // Stage 2 -> Ready
+    // Stage 2 -> Ready (never fabricate a transcript if none was captured)
     setTimeout(async () => {
       const readyJob = db.jobs[jobId];
       if (!readyJob) return;
 
       const enriched = getEnrichedPins();
       const nearbyPins = findNearbyActivePins(enriched, readyJob.lat, readyJob.lng, 300);
-      const transcript = guessSampleTranscript(readyJob, nearbyPins);
-      const aiResult = await analyzeWithAi(transcript, nearbyPins);
+      const transcript = (readyJob.transcriptHint || "").trim();
+
+      const aiResult = transcript
+        ? await analyzeWithAi(transcript, nearbyPins)
+        : makeFallbackAiResult(
+            "Local mode cannot transcribe raw audio without Amazon Transcribe. Type the Hinglish note above and click Re-extract, or fill fields manually."
+          );
 
       readyJob.status = "ready";
       readyJob.transcript = transcript;
@@ -308,15 +303,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { transcript, nearbyPins, aiResult });
     }
 
-    // List pins
+    // List pins (enforces server-side Fog-of-Warmth area privacy by default)
     if (method === "GET" && pathname === "/api/pins") {
       const tempCelsius = url.searchParams.get("tempC") ? Number(url.searchParams.get("tempC")) : NIGHT_TEMP_C;
       const statusFilter = url.searchParams.get("status");
-      let pins = getEnrichedPins(tempCelsius);
+      const privacyEnabled = url.searchParams.get("privacy") !== "false";
+      let pins = getEnrichedPins(tempCelsius).map((p) => applyLocationPrivacy(p, { privacyEnabled }));
       if (statusFilter && statusFilter !== "all") {
         pins = pins.filter((p) => p.effectiveStatus === statusFilter);
       }
-      return sendJson(res, 200, { city: "Indore", tempCelsius, count: pins.length, pins });
+      return sendJson(res, 200, { city: "Indore", tempCelsius, privacyEnabled, count: pins.length, pins });
     }
 
     // Create pin (with 100 m duplicate check)

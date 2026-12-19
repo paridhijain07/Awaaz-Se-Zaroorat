@@ -34,7 +34,7 @@ Globals:
       Variables:
         PINS_TABLE: !Ref AwaazPinsTable
         JOBS_TABLE: !Ref AwaazVoiceJobsTable
-        AUDIO_BUCKET: !Ref AwaazAudioBucket
+        AUDIO_BUCKET: !Sub '${AWS::StackName}-audio-${AWS::AccountId}-${AWS::Region}'
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         TRANSCRIBE_MODE: !Ref TranscribeMode
         VOLUNTEER_INVITE_CODE: !Ref VolunteerInviteCode
@@ -53,6 +53,7 @@ Resources:
   AwaazAudioBucket:
     Type: AWS::S3::Bucket
     Properties:
+      BucketName: !Sub '${AWS::StackName}-audio-${AWS::AccountId}-${AWS::Region}'
       CorsConfiguration:
         CorsRules:
           - AllowedHeaders: ['*']
@@ -152,9 +153,14 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AwaazVoiceJobsTable
-        - S3ReadPolicy:
-            BucketName: !Ref AwaazAudioBucket
         - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:ListBucket
+              Resource:
+                - !Sub 'arn:aws:s3:::${AWS::StackName}-audio-${AWS::AccountId}-${AWS::Region}'
+                - !Sub 'arn:aws:s3:::${AWS::StackName}-audio-${AWS::AccountId}-${AWS::Region}/*'
             - Effect: Allow
               Action:
                 - transcribe:StartTranscriptionJob

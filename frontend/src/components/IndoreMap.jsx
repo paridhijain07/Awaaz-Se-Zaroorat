@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { Moon, Sun, Tag, Home } from "lucide-react";
-import { INDORE_SHELTERS } from "../data/indoreShelters.js";
+import { Moon, Sun, Tag } from "lucide-react";
 
 const INDORE_CENTER = [22.7196, 75.8577];
 
@@ -135,24 +134,6 @@ function buildStartIcon() {
   });
 }
 
-function buildShelterIcon() {
-  return L.divIcon({
-    className: "awaaz-shelter-pin",
-    html: `
-      <div style="
-        width:24px;height:24px;border-radius:8px;
-        background:#1F2330;
-        border:1.5px solid #9D86F7;
-        box-shadow:0 4px 12px rgba(0,0,0,0.6);
-        display:flex;align-items:center;justify-content:center;
-        color:#C4B5FD;font-size:12px;font-weight:700;
-      ">⌂</div>
-    `,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-  });
-}
-
 export default function IndoreMap({
   pins,
   selectedPinId,
@@ -170,13 +151,11 @@ export default function IndoreMap({
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
   const halosLayerRef = useRef(null);
-  const sheltersLayerRef = useRef(null);
   const markersLayerRef = useRef(null);
   const routeLayerRef = useRef(null);
   const dropMarkerRef = useRef(null);
   const [darkMap, setDarkMap] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
-  const [showShelters, setShowShelters] = useState(true);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -198,7 +177,6 @@ export default function IndoreMap({
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
     halosLayerRef.current = L.layerGroup().addTo(map);
-    sheltersLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -264,24 +242,6 @@ export default function IndoreMap({
       }).addTo(map);
     }
   }, [draftLocation, pickLocationMode]);
-
-  useEffect(() => {
-    const layer = sheltersLayerRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-    if (!showShelters) return;
-
-    for (const sh of INDORE_SHELTERS) {
-      L.marker([sh.lat, sh.lng], { icon: buildShelterIcon(), zIndexOffset: 50 })
-        .bindTooltip(
-          `<div style="font-weight:600;color:#D4C7FD;">${sh.name}</div>
-           <div style="color:#C5C0B6;font-size:11px;">${sh.type} · ~${sh.capacity} beds</div>
-           <div style="color:#847F76;font-size:10px;">Helpline: ${sh.helpline}</div>`,
-          { direction: "top", offset: [0, -14], className: "dark-pin-tooltip" }
-        )
-        .addTo(layer);
-    }
-  }, [showShelters]);
 
   useEffect(() => {
     const markersLayer = markersLayerRef.current;
@@ -369,18 +329,6 @@ export default function IndoreMap({
       <div className="absolute right-3 bottom-24 z-[850] flex flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#13161C]/92 shadow-xl shadow-black/50 backdrop-blur-xl">
         <button
           type="button"
-          onClick={() => setShowShelters((v) => !v)}
-          title="Toggle Indore Rain Basera night shelters"
-          className={`inline-flex h-9 items-center gap-1.5 border-b border-white/[0.07] px-3 text-[11px] font-medium transition ${
-            showShelters ? "text-[#D4C7FD]" : "text-[#847F76] hover:text-[#F4F1EA]"
-          }`}
-        >
-          <Home className="h-3.5 w-3.5" />
-          <span>Shelters</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setShowLabels((v) => !v)}
           title="Toggle area labels"
           className={`inline-flex h-9 items-center gap-1.5 border-b border-white/[0.07] px-3 text-[11px] font-medium transition ${
@@ -419,9 +367,6 @@ export default function IndoreMap({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#3FB979]" /> Served
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-[#9D86F7]" /> Shelter
         </span>
       </div>
     </div>

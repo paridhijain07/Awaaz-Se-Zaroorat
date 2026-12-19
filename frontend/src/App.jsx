@@ -102,12 +102,16 @@ export default function App() {
   const loadPins = useCallback(async () => {
     if (!volunteer) return;
     try {
-      const data = await api.fetchPins(volunteer, { status: "all", tempC: effectiveTempC });
+      const data = await api.fetchPins(volunteer, {
+        status: "all",
+        tempC: effectiveTempC,
+        privacy: privacyShield,
+      });
       setPins(data.pins || []);
     } catch (err) {
       showToast(err.message || "Could not load Indore pins", "error");
     }
-  }, [volunteer, effectiveTempC, showToast]);
+  }, [volunteer, effectiveTempC, privacyShield, showToast]);
 
   useEffect(() => {
     if (!volunteer) return;

@@ -15,7 +15,7 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
-import { enrichPin } from "../core/confidence.mjs";
+import { enrichPin, applyLocationPrivacy } from "../core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "../core/haversine.mjs";
 import { planNightRun } from "../core/planner.mjs";
 import { buildLocalNightBrief } from "../core/nightBrief.mjs";
@@ -179,14 +179,15 @@ export async function handler(event) {
       return res(200, { transcript, nearbyPins, aiResult });
     }
 
-    // GET /api/pins
+    // GET /api/pins (enforces server-side Fog-of-Warmth area privacy by default)
     if (method === "GET" && path === "/api/pins") {
       const tempCelsius = query.tempC ? Number(query.tempC) : 9;
-      let pins = await listEnrichedPins(tempCelsius);
+      const privacyEnabled = query.privacy !== "false";
+      let pins = (await listEnrichedPins(tempCelsius)).map((p) => applyLocationPrivacy(p, { privacyEnabled }));
       if (query.status && query.status !== "all") {
         pins = pins.filter((p) => p.effectiveStatus === query.status);
       }
-      return res(200, { city: "Indore", tempCelsius, count: pins.length, pins });
+      return res(200, { city: "Indore", tempCelsius, privacyEnabled, count: pins.length, pins });
     }
 
     // POST /api/pins

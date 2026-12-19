@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { enrichPin } from "../src/core/confidence.mjs";
+import { enrichPin, applyLocationPrivacy } from "../src/core/confidence.mjs";
 import { haversineMeters, findNearbyActivePins, findDuplicateCandidate } from "../src/core/haversine.mjs";
 import { validateAiPayload } from "../src/core/validator.mjs";
 import { parseHinglishLocally } from "../src/core/hinglishParser.mjs";
@@ -144,4 +144,22 @@ test("Tonight's AI Dispatch Brief generates Hindi speech & privacy-safe WhatsApp
   assert.ok(brief.whatsappMessage.includes("COLD WAVE ALERT"));
   assert.ok(brief.whatsappMessage.includes("zero photos, zero personal names"));
   assert.ok(brief.topSpots.length === 3);
+});
+
+test("applyLocationPrivacy strips landmarkHint and fuzzes coordinates for unclaimed pins on server", () => {
+  const pins = createIndoreSeedPins().map((p) => enrichPin(p));
+  const openPin = pins.find((p) => p.pinId === "pin_ind_01");
+  const claimedPin = pins.find((p) => p.pinId === "pin_ind_06");
+
+  const maskedOpen = applyLocationPrivacy(openPin, { privacyEnabled: true });
+  assert.equal(maskedOpen.landmarkHint, null);
+  assert.equal(maskedOpen.landmarkLocked, true);
+  assert.equal(maskedOpen.locationPrecision, "area");
+  assert.notEqual(maskedOpen.lat, openPin.lat);
+
+  const unlockedClaimed = applyLocationPrivacy(claimedPin, { privacyEnabled: true });
+  assert.equal(unlockedClaimed.landmarkHint, claimedPin.landmarkHint);
+  assert.equal(unlockedClaimed.landmarkLocked, false);
+  assert.equal(unlockedClaimed.locationPrecision, "exact");
+  assert.equal(unlockedClaimed.lat, claimedPin.lat);
 });
