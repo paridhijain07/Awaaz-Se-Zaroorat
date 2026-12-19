@@ -8,6 +8,8 @@ import {
   PackageCheck,
   Sparkles,
   Flame,
+  Award,
+  ChevronRight,
 } from "lucide-react";
 
 function shortTimeAgo(iso) {
@@ -21,10 +23,13 @@ function shortTimeAgo(iso) {
 
 export default function ReliefSidebar({
   open,
+  volunteer,
+  myProfile,
   pins,
   selectedPinId,
   speakingPinId,
   onClose,
+  onOpenImpact,
   onSelectPin,
   onQuickConfirm,
   onSpeakPin,
@@ -166,6 +171,37 @@ export default function ReliefSidebar({
           <div className="mt-0.5 text-[10px] text-[#847F76]">Served</div>
         </div>
       </div>
+
+      {/* Highlighted Volunteer Seva Score & Circles Card */}
+      <button
+        type="button"
+        onClick={onOpenImpact}
+        className="group mx-4 mt-2.5 rounded-2xl border border-[#E89143]/35 bg-gradient-to-r from-[#E89143]/14 via-[#181C24] to-[#151921] p-3 text-left transition hover:border-[#E89143]/70"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E89143]/20 text-[#E89143]">
+              <Award className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-semibold text-[#F4F1EA]">
+                {myProfile?.name || volunteer?.name} ·{" "}
+                <span className="font-mono-num text-[#F4B678]">{myProfile?.sevaScore ?? 0} Seva pts</span>
+              </div>
+              <div className="truncate text-[10px] text-[#9B968D]">
+                {myProfile?.tier?.label || "New Volunteer"} · {myProfile?.circle || volunteer?.circle || "Indore"}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#9B968D] transition group-hover:translate-x-0.5 group-hover:text-[#F4B678]" />
+        </div>
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#0C0E12]">
+          <div
+            className="h-full rounded-full bg-[#E89143] transition-all"
+            style={{ width: `${Math.max(8, myProfile?.tier?.progressPct || 0)}%` }}
+          />
+        </div>
+      </button>
 
       {/* Clean Segmented Tabs */}
       <div className="mx-4 mt-3 grid grid-cols-2 rounded-xl bg-[#151921] p-1">

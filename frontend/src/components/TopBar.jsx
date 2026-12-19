@@ -16,6 +16,7 @@ import BrandLogo from "./BrandLogo.jsx";
 
 export default function TopBar({
   volunteer,
+  myProfile,
   myScore,
   onOpenImpact,
   tempCelsius,
@@ -121,11 +122,16 @@ export default function TopBar({
           type="button"
           onClick={onOpenImpact}
           title="View your Seva Score, badges, and Indore volunteer circles"
-          className="hidden h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs font-medium text-[#E5E0D5] transition hover:border-[#E89143]/40 hover:bg-white/[0.07] md:inline-flex"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E89143]/45 bg-[#E89143]/14 px-3 text-xs font-semibold text-[#F7C78E] shadow-sm shadow-[#E89143]/10 transition hover:border-[#E89143] hover:bg-[#E89143]/22"
         >
           <Award className="h-3.5 w-3.5 text-[#E89143]" />
-          <span className="font-mono-num font-semibold text-[#F4F1EA]">{myScore ?? 0}</span>
-          <span className="text-[#9B968D]">pts</span>
+          <span className="font-mono-num font-bold text-[#F4F1EA]">{myScore ?? 0}</span>
+          <span className="text-[#F4B678]">Seva</span>
+          {myProfile?.tier?.label && (
+            <span className="hidden rounded-md bg-[#0C0E12]/60 px-1.5 py-0.5 text-[10px] font-medium text-[#E5E0D5] xl:inline">
+              {myProfile.tier.label}
+            </span>
+          )}
         </button>
 
         <button

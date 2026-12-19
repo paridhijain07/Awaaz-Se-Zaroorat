@@ -335,12 +335,14 @@ export default function App() {
     return <AuthGate onRegister={handleRegister} onLogin={handleLogin} />;
   }
 
-  const myScore = leaderboard?.myProfile?.sevaScore ?? 0;
+  const myProfile = leaderboard?.myProfile || null;
+  const myScore = myProfile?.sevaScore ?? 0;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0C0E12]">
       <TopBar
         volunteer={volunteer}
+        myProfile={myProfile}
         myScore={myScore}
         onOpenImpact={() => setImpactOpen(true)}
         tempCelsius={effectiveTempC}
@@ -394,10 +396,13 @@ export default function App() {
         {/* Tonight's Dispatch & Activity Sidebar */}
         <ReliefSidebar
           open={sidebarOpen}
+          volunteer={volunteer}
+          myProfile={myProfile}
           pins={filteredPins}
           selectedPinId={selectedPinId}
           speakingPinId={speakingPinId}
           onClose={() => setSidebarOpen(false)}
+          onOpenImpact={() => setImpactOpen(true)}
           onSelectPin={handleSelectPinAndFocus}
           onQuickConfirm={(id) =>
             runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! +15 Seva pts · Confidence raised.")
