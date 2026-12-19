@@ -19,14 +19,17 @@ import { enrichPin, applyLocationPrivacy } from "../core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "../core/haversine.mjs";
 import { planNightRun } from "../core/planner.mjs";
 import { buildLocalNightBrief } from "../core/nightBrief.mjs";
+import { computeVolunteerScoreboard } from "../core/gamification.mjs";
 import { runBedrockExtraction } from "./extractWithBedrock.mjs";
 import { createIndoreSeedPins } from "../seed/indorePins.mjs";
+import { createIndoreSeedVolunteers } from "../seed/indoreVolunteers.mjs";
 
 const s3 = new S3Client({});
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 const PINS_TABLE = process.env.PINS_TABLE;
 const JOBS_TABLE = process.env.JOBS_TABLE;
+const VOLUNTEERS_TABLE = process.env.VOLUNTEERS_TABLE;
 const AUDIO_BUCKET = process.env.AUDIO_BUCKET;
 const INVITE_CODE = (process.env.VOLUNTEER_INVITE_CODE || "INDORE2026").toUpperCase();
 const ADMIN_RESET_SECRET = (process.env.ADMIN_RESET_SECRET || "").trim();
@@ -78,10 +81,22 @@ function parseBody(event) {
   }
 }
 
+async function listVolunteers() {
+  if (!VOLUNTEERS_TABLE) return [];
+  const scan = await ddb.send(new ScanCommand({ TableName: VOLUNTEERS_TABLE }));
+  return scan.Items || [];
+}
+
 async function listEnrichedPins(tempCelsius = 9) {
-  const scan = await ddb.send(new ScanCommand({ TableName: PINS_TABLE }));
-  return (scan.Items || [])
-    .map((p) => enrichPin(p, { tempCelsius }))
+  const [pinsScan, volunteers] = await Promise.all([
+    ddb.send(new ScanCommand({ TableName: PINS_TABLE })),
+    listVolunteers(),
+  ]);
+  const rawPins = pinsScan.Items || [];
+  const initialEnriched = rawPins.map((p) => enrichPin(p, { tempCelsius }));
+  const { trustWeightByVolunteerId } = computeVolunteerScoreboard(volunteers, initialEnriched);
+  return rawPins
+    .map((p) => enrichPin(p, { tempCelsius, trustWeightByVolunteerId }))
     .sort((a, b) => b.priorityScore - a.priorityScore);
 }
 
@@ -108,14 +123,83 @@ export async function handler(event) {
       });
     }
 
-    // POST /api/auth/join
-    if (method === "POST" && path === "/api/auth/join") {
+    // POST /api/auth/register (Full volunteer registration with Circle, Zone, Transport & Dignity Pledge)
+    if (method === "POST" && path === "/api/auth/register") {
       const code = String(body.inviteCode || "").trim().toUpperCase();
-      const name = String(body.name || "").trim().slice(0, 40);
-      if (!name) return res(400, { error: "Please enter your name." });
+      const name = String(body.name || "").trim().slice(0, 50);
+      const email = String(body.email || "").trim().toLowerCase().slice(0, 80);
+      const circle = String(body.circle || "Independent").trim().slice(0, 60) || "Independent";
+      const zone = String(body.zone || "rajwada").trim().slice(0, 32) || "rajwada";
+      const transport = ["car", "two_wheeler", "on_foot"].includes(body.transport) ? body.transport : "two_wheeler";
+
+      if (!name) return res(400, { error: "Please enter your full name." });
       if (code !== INVITE_CODE) return res(403, { error: "Invalid volunteer invite code." });
-      const volunteerId = `vol_${crypto.createHash("sha1").update(name.toLowerCase()).digest("hex").slice(0, 8)}`;
-      return res(200, { volunteerId, name, city: "Indore" });
+      if (!body.pledgeAccepted) {
+        return res(400, { error: "Please accept the Dignity & Privacy Pledge before joining." });
+      }
+
+      const keySeed = email || name.toLowerCase();
+      const volunteerId = `vol_${crypto.createHash("sha1").update(keySeed).digest("hex").slice(0, 8)}`;
+      const profile = {
+        volunteerId,
+        name,
+        email,
+        circle,
+        zone,
+        transport,
+        city: "Indore",
+        pledgeAcceptedAt: nowIso,
+        createdAt: nowIso,
+      };
+      if (VOLUNTEERS_TABLE) {
+        await ddb.send(new PutCommand({ TableName: VOLUNTEERS_TABLE, Item: profile }));
+      }
+      return res(200, profile);
+    }
+
+    // POST /api/auth/login or /api/auth/join (Returning volunteer or quick invite-code sign-in)
+    if (method === "POST" && (path === "/api/auth/login" || path === "/api/auth/join")) {
+      const code = String(body.inviteCode || "").trim().toUpperCase();
+      const email = String(body.email || "").trim().toLowerCase();
+      const name = String(body.name || "").trim().slice(0, 50);
+
+      if (code !== INVITE_CODE) return res(403, { error: "Invalid volunteer invite code." });
+
+      const volunteers = await listVolunteers();
+      const matched =
+        (email && volunteers.find((v) => v.email?.toLowerCase() === email)) ||
+        (name && volunteers.find((v) => v.name?.toLowerCase() === name.toLowerCase()));
+
+      if (matched) {
+        return res(200, { ...matched, city: "Indore" });
+      }
+      if (!name) return res(400, { error: "No volunteer found with that email. Switch to Register to join." });
+
+      const volunteerId = `vol_${crypto.createHash("sha1").update((email || name).toLowerCase()).digest("hex").slice(0, 8)}`;
+      const profile = {
+        volunteerId,
+        name,
+        email,
+        circle: "Independent",
+        zone: "rajwada",
+        transport: "two_wheeler",
+        city: "Indore",
+        pledgeAcceptedAt: nowIso,
+        createdAt: nowIso,
+      };
+      if (VOLUNTEERS_TABLE) {
+        await ddb.send(new PutCommand({ TableName: VOLUNTEERS_TABLE, Item: profile }));
+      }
+      return res(200, profile);
+    }
+
+    // GET /api/volunteers/leaderboard
+    if (method === "GET" && path === "/api/volunteers/leaderboard") {
+      const [volunteers, pins] = await Promise.all([listVolunteers(), listEnrichedPins()]);
+      const board = computeVolunteerScoreboard(volunteers, pins);
+      const myProfile =
+        board.volunteers.find((v) => v.volunteerId === volunteer.volunteerId) || null;
+      return res(200, { myProfile, ...board });
     }
 
     // POST /api/upload-url
@@ -459,7 +543,13 @@ export async function handler(event) {
       for (const item of seeds) {
         await ddb.send(new PutCommand({ TableName: PINS_TABLE, Item: item }));
       }
-      return res(200, { ok: true, seeded: seeds.length });
+      const volSeeds = createIndoreSeedVolunteers();
+      if (VOLUNTEERS_TABLE) {
+        for (const v of volSeeds) {
+          await ddb.send(new PutCommand({ TableName: VOLUNTEERS_TABLE, Item: v }));
+        }
+      }
+      return res(200, { ok: true, seeded: seeds.length, volunteersSeeded: volSeeds.length });
     }
 
     return res(404, { error: `Route not found: ${method} ${path}` });

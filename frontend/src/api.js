@@ -29,6 +29,34 @@ export async function getHealth() {
   return handleJson(await fetch(apiUrl("/api/health")));
 }
 
+export async function registerVolunteer(payload) {
+  return handleJson(
+    await fetch(apiUrl("/api/auth/register"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function loginVolunteer(payload) {
+  return handleJson(
+    await fetch(apiUrl("/api/auth/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function fetchLeaderboard(volunteer) {
+  return handleJson(
+    await fetch(apiUrl("/api/volunteers/leaderboard"), {
+      headers: getHeaders(volunteer),
+    })
+  );
+}
+
 export async function joinVolunteer(name, inviteCode) {
   return handleJson(
     await fetch(apiUrl("/api/auth/join"), {

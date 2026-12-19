@@ -15,6 +15,7 @@ import AiReviewModal from "./components/AiReviewModal.jsx";
 import TrunkPlannerDrawer from "./components/TrunkPlannerDrawer.jsx";
 import NightBriefModal from "./components/NightBriefModal.jsx";
 import AwsStackModal from "./components/AwsStackModal.jsx";
+import ImpactModal from "./components/ImpactModal.jsx";
 
 const STORAGE_KEY = "awaaz_volunteer_v1";
 const INDORE_DEFAULT = { lat: 22.7196, lng: 75.8577 };
@@ -60,12 +61,14 @@ export default function App() {
   const [plannerClaiming, setPlannerClaiming] = useState(false);
   const [runPlan, setRunPlan] = useState(null);
 
-  // Fog-of-Warmth Privacy Shield, Tonight's AI Brief & AWS Stack Modal
+  // Fog-of-Warmth Privacy Shield, Tonight's AI Brief, AWS Stack & Impact Modal
   const [privacyShield, setPrivacyShield] = useState(true);
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefLoading, setBriefLoading] = useState(false);
   const [nightBrief, setNightBrief] = useState(null);
   const [awsModalOpen, setAwsModalOpen] = useState(false);
+  const [impactOpen, setImpactOpen] = useState(false);
+  const [leaderboard, setLeaderboard] = useState(null);
 
   // Toast feedback
   const [toast, setToast] = useState(null);
@@ -102,12 +105,16 @@ export default function App() {
   const loadPins = useCallback(async () => {
     if (!volunteer) return;
     try {
-      const data = await api.fetchPins(volunteer, {
-        status: "all",
-        tempC: effectiveTempC,
-        privacy: privacyShield,
-      });
-      setPins(data.pins || []);
+      const [pinsData, boardData] = await Promise.all([
+        api.fetchPins(volunteer, {
+          status: "all",
+          tempC: effectiveTempC,
+          privacy: privacyShield,
+        }),
+        api.fetchLeaderboard(volunteer).catch(() => null),
+      ]);
+      setPins(pinsData.pins || []);
+      if (boardData) setLeaderboard(boardData);
     } catch (err) {
       showToast(err.message || "Could not load Indore pins", "error");
     }
@@ -152,8 +159,14 @@ export default function App() {
     };
   }, [pendingJob?.jobId, volunteer, showToast]);
 
-  const handleJoin = async (name, inviteCode) => {
-    const joined = await api.joinVolunteer(name, inviteCode);
+  const handleRegister = async (payload) => {
+    const joined = await api.registerVolunteer(payload);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(joined));
+    setVolunteer(joined);
+  };
+
+  const handleLogin = async (payload) => {
+    const joined = await api.loginVolunteer(payload);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(joined));
     setVolunteer(joined);
   };
@@ -319,13 +332,17 @@ export default function App() {
   };
 
   if (!volunteer) {
-    return <AuthGate onJoin={handleJoin} />;
+    return <AuthGate onRegister={handleRegister} onLogin={handleLogin} />;
   }
+
+  const myScore = leaderboard?.myProfile?.sevaScore ?? 0;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0C0E12]">
       <TopBar
         volunteer={volunteer}
+        myScore={myScore}
+        onOpenImpact={() => setImpactOpen(true)}
         tempCelsius={effectiveTempC}
         weatherLive={weatherLive}
         coldWaveActive={coldWaveActive}
@@ -383,7 +400,7 @@ export default function App() {
           onClose={() => setSidebarOpen(false)}
           onSelectPin={handleSelectPinAndFocus}
           onQuickConfirm={(id) =>
-            runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! Confidence raised.")
+            runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! +15 Seva pts · Confidence raised.")
           }
           onSpeakPin={(pin) => handleSpeakItem(pin)}
         />
@@ -514,7 +531,9 @@ export default function App() {
           isSpeaking={speakingPinId === selectedPin?.pinId}
           onSpeak={(pin) => handleSpeakItem(pin)}
           onClose={() => setSelectedPinId(null)}
-          onConfirm={(id) => runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! Confidence raised.")}
+          onConfirm={(id) =>
+            runPinAction(() => api.confirmPin(volunteer, id), "Spot confirmed! +15 Seva pts · Confidence raised.")
+          }
           onClaim={(id, eta) =>
             runPinAction(() => api.claimPin(volunteer, id, eta), `Claimed for ${eta} min (auto-expires if delayed).`)
           }
@@ -522,11 +541,11 @@ export default function App() {
           onPartial={(id, payload) =>
             runPinAction(
               () => api.partialDeliverPin(volunteer, id, payload),
-              "Partial delivery logged! Remaining need stays visible."
+              "Partial delivery logged! +25 Seva pts · Remaining need stays visible."
             )
           }
           onServed={(id) =>
-            runPinAction(() => api.markPinServed(volunteer, id), "Marked Served — pin turned green! Thank you.")
+            runPinAction(() => api.markPinServed(volunteer, id), "Marked Served! +35 Seva pts · Thank you.")
           }
           onCleared={(id) =>
             runPinAction(() => {
@@ -539,6 +558,7 @@ export default function App() {
         {/* "My Trunk Tonight" Planner Drawer */}
         <TrunkPlannerDrawer
           open={plannerOpen}
+          volunteer={volunteer}
           plan={runPlan}
           loading={plannerLoading}
           claiming={plannerClaiming}
@@ -617,6 +637,14 @@ export default function App() {
           mode={backendMode}
           pinCount={pins.length}
           onClose={() => setAwsModalOpen(false)}
+        />
+
+        {/* Volunteer Impact Passport & Indore Circles Modal */}
+        <ImpactModal
+          open={impactOpen}
+          volunteer={volunteer}
+          leaderboard={leaderboard}
+          onClose={() => setImpactOpen(false)}
         />
       </main>
     </div>

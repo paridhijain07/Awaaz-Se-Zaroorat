@@ -10,11 +10,14 @@ import {
   Unlock,
   Cloud,
   MoreHorizontal,
+  Award,
 } from "lucide-react";
 import BrandLogo from "./BrandLogo.jsx";
 
 export default function TopBar({
   volunteer,
+  myScore,
+  onOpenImpact,
   tempCelsius,
   weatherLive,
   coldWaveActive,
@@ -116,6 +119,17 @@ export default function TopBar({
       <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
+          onClick={onOpenImpact}
+          title="View your Seva Score, badges, and Indore volunteer circles"
+          className="hidden h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs font-medium text-[#E5E0D5] transition hover:border-[#E89143]/40 hover:bg-white/[0.07] md:inline-flex"
+        >
+          <Award className="h-3.5 w-3.5 text-[#E89143]" />
+          <span className="font-mono-num font-semibold text-[#F4F1EA]">{myScore ?? 0}</span>
+          <span className="text-[#9B968D]">pts</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenNightBrief}
           className="hidden h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-medium text-[#E5E0D5] transition hover:border-white/15 hover:bg-white/[0.07] sm:inline-flex"
         >
@@ -154,9 +168,25 @@ export default function TopBar({
           {menuOpen && (
             <div className="absolute right-0 top-11 z-[1200] w-60 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#13161C]/98 p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl">
               <div className="px-3 py-2 text-[11px] text-[#9B968D]">
-                Signed in as <span className="font-semibold text-[#F4F1EA]">{volunteer?.name}</span>
+                <div className="font-semibold text-[#F4F1EA]">{volunteer?.name}</div>
+                <div className="text-[10px] text-[#6B675F]">{volunteer?.circle || "Indore Volunteer"}</div>
               </div>
               <div className="my-1 h-px bg-white/[0.07]" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenImpact();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Award className="h-3.5 w-3.5 text-[#E89143]" />
+                  Impact & Circles
+                </span>
+                <span className="font-mono-num text-[10px] text-[#F4B678]">{myScore ?? 0} pts</span>
+              </button>
 
               <button
                 type="button"

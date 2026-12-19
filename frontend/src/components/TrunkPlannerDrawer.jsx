@@ -1,5 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Route, Package, Clock, Navigation, CheckCircle2, Eraser, Volume2 } from "lucide-react";
+
+const TRANSPORT_DEFAULTS = {
+  car: { blankets: 8, food: 6 },
+  two_wheeler: { blankets: 3, food: 4 },
+  on_foot: { blankets: 2, food: 2 },
+};
 
 const START_PRESETS = [
   { id: "vijay_nagar", label: "Vijay Nagar Square", lat: 22.7533, lng: 75.8937 },
@@ -11,6 +17,7 @@ const START_PRESETS = [
 
 export default function TrunkPlannerDrawer({
   open,
+  volunteer,
   plan,
   loading,
   claiming,
@@ -22,11 +29,22 @@ export default function TrunkPlannerDrawer({
   onClearPlan,
   onSelectStopPin,
 }) {
-  const [startId, setStartId] = useState("vijay_nagar");
-  const [blankets, setBlankets] = useState(8);
-  const [food, setFood] = useState(6);
+  const [startId, setStartId] = useState(volunteer?.zone || "vijay_nagar");
+  const [blankets, setBlankets] = useState(TRANSPORT_DEFAULTS[volunteer?.transport]?.blankets ?? 8);
+  const [food, setFood] = useState(TRANSPORT_DEFAULTS[volunteer?.transport]?.food ?? 6);
   const [warmClothes, setWarmClothes] = useState(0);
   const [timeBudget, setTimeBudget] = useState(60);
+
+  useEffect(() => {
+    if (volunteer?.zone && START_PRESETS.some((p) => p.id === volunteer.zone)) {
+      setStartId(volunteer.zone);
+    }
+    const defaults = TRANSPORT_DEFAULTS[volunteer?.transport];
+    if (defaults) {
+      setBlankets(defaults.blankets);
+      setFood(defaults.food);
+    }
+  }, [volunteer?.zone, volunteer?.transport]);
 
   if (!open) return null;
 

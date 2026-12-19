@@ -39,6 +39,7 @@ Globals:
       Variables:
         PINS_TABLE: !Ref AwaazPinsTable
         JOBS_TABLE: !Ref AwaazVoiceJobsTable
+        VOLUNTEERS_TABLE: !Ref AwaazVolunteersTable
         AUDIO_BUCKET: !Sub '${AWS::StackName}-audio-${AWS::AccountId}-${AWS::Region}'
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         TRANSCRIBE_MODE: !Ref TranscribeMode
@@ -102,6 +103,17 @@ Resources:
         AttributeName: ttl
         Enabled: true
 
+  AwaazVolunteersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: volunteerId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: volunteerId
+          KeyType: HASH
+
   AwaazUserPool:
     Type: AWS::Cognito::UserPool
     Properties:
@@ -135,6 +147,8 @@ Resources:
             TableName: !Ref AwaazPinsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref AwaazVoiceJobsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AwaazVolunteersTable
         - S3CrudPolicy:
             BucketName: !Ref AwaazAudioBucket
         - Statement:

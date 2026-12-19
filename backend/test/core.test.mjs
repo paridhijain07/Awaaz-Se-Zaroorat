@@ -7,7 +7,9 @@ import { validateAiPayload } from "../src/core/validator.mjs";
 import { parseHinglishLocally } from "../src/core/hinglishParser.mjs";
 import { planNightRun } from "../src/core/planner.mjs";
 import { buildLocalNightBrief } from "../src/core/nightBrief.mjs";
+import { computeVolunteerScoreboard } from "../src/core/gamification.mjs";
 import { createIndoreSeedPins } from "../src/seed/indorePins.mjs";
+import { createIndoreSeedVolunteers } from "../src/seed/indoreVolunteers.mjs";
 
 test("enrichPin computes confidence boost, stale fade, and auto-expiring ghost claims", () => {
   const now = new Date("2026-12-18T22:00:00+05:30");
@@ -183,4 +185,63 @@ test("enrichPin deduplicates repeated confirmations from the same volunteer", ()
   );
   // Base 0.40 + 1 unique confirmer (0.15) + tonight bonus (0.10) = 0.65 (NOT 0.95)
   assert.equal(spamPin.confidence, 0.65);
+});
+
+test("gamification scoring blocks unconfirmed report spam, penalizes ghost claims, and ranks circles", () => {
+  const now = new Date("2026-12-19T22:00:00+05:30");
+  const volunteers = createIndoreSeedVolunteers(now);
+  const pins = createIndoreSeedPins(now).map((p) => enrichPin(p, { now, tempCelsius: 9 }));
+
+  // Add an unconfirmed report from a brand new user -> must earn 0 pts (anti-spam)
+  const testPins = [
+    ...pins,
+    enrichPin(
+      {
+        pinId: "pin_unconfirmed_spam",
+        status: "open",
+        reportedBy: { volunteerId: "vol_spammer", name: "Spammer" },
+        confirmations: [
+          { volunteerId: "vol_spammer", name: "Spammer", at: now.toISOString() }, // self-confirm ignored!
+        ],
+        deliveries: [],
+        createdAt: now.toISOString(),
+        lastActivityAt: now.toISOString(),
+      },
+      { now }
+    ),
+    enrichPin(
+      {
+        pinId: "pin_ghost_test",
+        status: "claimed",
+        reportedBy: { volunteerId: "vol_aarav", name: "Aarav" },
+        confirmations: [],
+        deliveries: [],
+        claim: {
+          volunteerId: "vol_ghoster",
+          name: "Ghoster",
+          claimedAt: "2026-12-19T18:00:00+05:30",
+          expiresAt: "2026-12-19T19:00:00+05:30",
+          etaMinutes: 60,
+        },
+        createdAt: "2026-12-19T17:30:00+05:30",
+        lastActivityAt: "2026-12-19T18:00:00+05:30",
+      },
+      { now }
+    ),
+  ];
+
+  const board = computeVolunteerScoreboard(volunteers, testPins);
+  const spammer = board.volunteers.find((v) => v.volunteerId === "vol_spammer");
+  assert.equal(spammer.sevaScore, 0);
+  assert.equal(spammer.verifiedReports, 0);
+  assert.equal(spammer.confirmations, 0);
+
+  const ghoster = board.volunteers.find((v) => v.volunteerId === "vol_ghoster");
+  assert.equal(ghoster.expiredClaims, 1);
+  assert.equal(ghoster.reliabilityPct, 0);
+
+  const siddharth = board.volunteers.find((v) => v.volunteerId === "vol_siddharth");
+  assert.ok(siddharth.sevaScore >= 80, `expected high score for Siddharth, got ${siddharth.sevaScore}`);
+  assert.equal(siddharth.tier.id, "scout");
+  assert.ok(board.circles.length >= 4);
 });

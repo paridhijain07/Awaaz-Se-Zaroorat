@@ -18,7 +18,9 @@ import { parseHinglishLocally } from "./core/hinglishParser.mjs";
 import { makeFallbackAiResult } from "./core/validator.mjs";
 import { planNightRun } from "./core/planner.mjs";
 import { buildLocalNightBrief } from "./core/nightBrief.mjs";
+import { computeVolunteerScoreboard } from "./core/gamification.mjs";
 import { createIndoreSeedPins } from "./seed/indorePins.mjs";
+import { createIndoreSeedVolunteers } from "./seed/indoreVolunteers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "../data");
@@ -51,13 +53,21 @@ function loadDb() {
     try {
       const parsed = JSON.parse(fs.readFileSync(DB_PATH, "utf8"));
       if (Array.isArray(parsed.pins) && parsed.pins.length > 0) {
-        return { pins: parsed.pins, jobs: parsed.jobs || {} };
+        const volunteers =
+          Array.isArray(parsed.volunteers) && parsed.volunteers.length > 0
+            ? parsed.volunteers
+            : createIndoreSeedVolunteers();
+        return { pins: parsed.pins, jobs: parsed.jobs || {}, volunteers };
       }
     } catch {
       // fall through to fresh seed
     }
   }
-  const fresh = { pins: createIndoreSeedPins(), jobs: {} };
+  const fresh = {
+    pins: createIndoreSeedPins(),
+    jobs: {},
+    volunteers: createIndoreSeedVolunteers(),
+  };
   saveDb(fresh);
   return fresh;
 }
@@ -130,8 +140,10 @@ function getVolunteer(req) {
 }
 
 function getEnrichedPins(tempCelsius = NIGHT_TEMP_C) {
+  const initial = db.pins.map((p) => enrichPin(p, { tempCelsius }));
+  const { trustWeightByVolunteerId } = computeVolunteerScoreboard(db.volunteers || [], initial);
   return db.pins
-    .map((p) => enrichPin(p, { tempCelsius }))
+    .map((p) => enrichPin(p, { tempCelsius, trustWeightByVolunteerId }))
     .sort((a, b) => b.priorityScore - a.priorityScore);
 }
 
@@ -218,17 +230,93 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // Auth join
-    if (method === "POST" && pathname === "/api/auth/join") {
+    // Volunteer Registration (Circle, Home Zone, Transport, Dignity Pledge)
+    if (method === "POST" && pathname === "/api/auth/register") {
       const body = await readJsonBody(req);
-      const name = String(body.name || "").trim().slice(0, 40);
+      const name = String(body.name || "").trim().slice(0, 50);
+      const email = String(body.email || "").trim().toLowerCase().slice(0, 80);
       const code = String(body.inviteCode || "").trim().toUpperCase();
-      if (!name) return sendJson(res, 400, { error: "Please enter your first name." });
+      const circle = String(body.circle || "Independent").trim().slice(0, 60) || "Independent";
+      const zone = String(body.zone || "rajwada").trim().slice(0, 32) || "rajwada";
+      const transport = ["car", "two_wheeler", "on_foot"].includes(body.transport) ? body.transport : "two_wheeler";
+
+      if (!name) return sendJson(res, 400, { error: "Please enter your full name." });
       if (code !== INVITE_CODE) {
         return sendJson(res, 403, { error: `Invalid invite code. Use "${INVITE_CODE}" for Indore night relief.` });
       }
-      const volunteerId = `vol_${crypto.createHash("sha1").update(name.toLowerCase()).digest("hex").slice(0, 8)}`;
-      return sendJson(res, 200, { volunteerId, name, city: "Indore" });
+      if (!body.pledgeAccepted) {
+        return sendJson(res, 400, { error: "Please accept the Dignity & Privacy Pledge to register." });
+      }
+
+      const keySeed = email || name.toLowerCase();
+      const volunteerId = `vol_${crypto.createHash("sha1").update(keySeed).digest("hex").slice(0, 8)}`;
+      const profile = {
+        volunteerId,
+        name,
+        email,
+        circle,
+        zone,
+        transport,
+        city: "Indore",
+        pledgeAcceptedAt: nowIso,
+        createdAt: nowIso,
+      };
+
+      const existingIdx = (db.volunteers || []).findIndex((v) => v.volunteerId === volunteerId);
+      if (existingIdx !== -1) {
+        db.volunteers[existingIdx] = { ...db.volunteers[existingIdx], ...profile };
+      } else {
+        db.volunteers = [...(db.volunteers || []), profile];
+      }
+      saveDb(db);
+      return sendJson(res, 200, profile);
+    }
+
+    // Returning Volunteer Sign-In (or legacy /api/auth/join)
+    if (method === "POST" && (pathname === "/api/auth/login" || pathname === "/api/auth/join")) {
+      const body = await readJsonBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const name = String(body.name || "").trim().slice(0, 50);
+      const code = String(body.inviteCode || "").trim().toUpperCase();
+      if (code !== INVITE_CODE) {
+        return sendJson(res, 403, { error: `Invalid invite code. Use "${INVITE_CODE}" for Indore night relief.` });
+      }
+
+      const matched =
+        (email && (db.volunteers || []).find((v) => v.email?.toLowerCase() === email)) ||
+        (name && (db.volunteers || []).find((v) => v.name?.toLowerCase() === name.toLowerCase()));
+
+      if (matched) {
+        return sendJson(res, 200, { ...matched, city: "Indore" });
+      }
+      if (!name) {
+        return sendJson(res, 404, { error: "No volunteer found with that email. Switch to Register to join." });
+      }
+
+      const volunteerId = `vol_${crypto.createHash("sha1").update((email || name).toLowerCase()).digest("hex").slice(0, 8)}`;
+      const profile = {
+        volunteerId,
+        name,
+        email,
+        circle: "Independent",
+        zone: "rajwada",
+        transport: "two_wheeler",
+        city: "Indore",
+        pledgeAcceptedAt: nowIso,
+        createdAt: nowIso,
+      };
+      db.volunteers = [...(db.volunteers || []), profile];
+      saveDb(db);
+      return sendJson(res, 200, profile);
+    }
+
+    // Live Volunteer Impact & Indore Circles Standings
+    if (method === "GET" && pathname === "/api/volunteers/leaderboard") {
+      const enriched = getEnrichedPins();
+      const board = computeVolunteerScoreboard(db.volunteers || [], enriched);
+      const myProfile =
+        board.volunteers.find((v) => v.volunteerId === volunteer.volunteerId) || null;
+      return sendJson(res, 200, { myProfile, ...board });
     }
 
     // Request presigned upload URL (returns local PUT endpoint mimicking S3 presigned URL)
@@ -518,8 +606,13 @@ const server = http.createServer(async (req, res) => {
     if (method === "POST" && pathname === "/api/admin/reset-seed") {
       db.pins = createIndoreSeedPins();
       db.jobs = {};
+      // Preserve any newly registered user while restoring seeded Indore volunteers
+      const seedVols = createIndoreSeedVolunteers();
+      const seedIds = new Set(seedVols.map((v) => v.volunteerId));
+      const customVols = (db.volunteers || []).filter((v) => !seedIds.has(v.volunteerId));
+      db.volunteers = [...seedVols, ...customVols];
       saveDb(db);
-      return sendJson(res, 200, { ok: true, seeded: db.pins.length });
+      return sendJson(res, 200, { ok: true, seeded: db.pins.length, volunteers: db.volunteers.length });
     }
 
     return sendJson(res, 404, { error: `Route not found: ${method} ${pathname}` });
