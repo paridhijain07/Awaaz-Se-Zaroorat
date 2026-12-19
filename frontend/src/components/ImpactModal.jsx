@@ -51,7 +51,7 @@ export default function ImpactModal({ open, volunteer, leaderboard, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[1250] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-white/[0.1] bg-[#13161C] shadow-2xl sm:rounded-3xl">
+      <div className="glass-panel animate-panel-enter flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
           <div>

@@ -81,7 +81,7 @@ export default function PinDetailSheet({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1100] flex max-h-[84vh] flex-col rounded-t-3xl border-t border-white/[0.1] bg-[#13161C]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:top-[72px] sm:max-h-none sm:w-[400px] sm:rounded-3xl sm:border">
+    <div className="glass-panel animate-slide-right fixed inset-x-0 bottom-0 z-[1100] flex max-h-[84vh] flex-col rounded-t-3xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:top-[68px] sm:max-h-none sm:w-[404px] sm:rounded-3xl">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
         <div className="min-w-0">

@@ -488,7 +488,7 @@ export default function App() {
         {/* Refined Floating Command Dock */}
         {!pickLocationMode && (
           <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[1000] flex justify-center px-4">
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#13161C]/92 p-1.5 shadow-2xl shadow-black/75 backdrop-blur-xl">
+            <div className="glass-panel pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -496,7 +496,7 @@ export default function App() {
                   setPlannerOpen(false);
                   setVoiceModalOpen(true);
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#E89143] px-5 text-xs font-semibold text-[#0C0E12] transition hover:bg-[#F4B678] sm:text-sm"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#E89143] to-[#DF7A2E] px-5 text-xs font-semibold text-[#090B0F] shadow-lg shadow-[#E89143]/25 transition hover:brightness-110 active:scale-[0.98] sm:text-sm"
               >
                 <Mic className="h-4 w-4" strokeWidth={2.4} />
                 <span>Speak Report</span>

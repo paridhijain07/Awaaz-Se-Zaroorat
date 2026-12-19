@@ -14,84 +14,99 @@ function shortAreaTag(pin) {
   const shortName = (pin.areaName || "Spot").split(" ").slice(0, 2).join(" ");
   if (pin.effectiveStatus === "claimed") return `${shortName} · ${pin.claimMinutesLeft || ""}m`;
   if (pin.effectiveStatus === "partial") return `${shortName} · ½`;
-  if (pin.effectiveStatus === "served") return `${shortName} · Served`;
+  if (pin.effectiveStatus === "served") return `${shortName} · ✓`;
   if (pin.isFaded) return `${shortName} · Stale`;
   if (pin.groups?.includes("children")) return `${shortName} · Kids`;
   if (pin.needs?.includes("medical")) return `${shortName} · Medical`;
-  return `${shortName}`;
+  return shortName;
 }
 
+/**
+ * Sculpted teardrop beacon pin with subtle inner sheen + crisp floating tag.
+ */
 function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
   const status = pin.effectiveStatus;
   let fill = "#E89143";
-  let ring = "rgba(232, 145, 67, 0.35)";
+  let glow = "rgba(232, 145, 67, 0.38)";
   let badge = "";
   let pulse = false;
   const opacity = pin.isFaded ? 0.45 : 1;
 
   if (status === "served") {
     fill = "#3FB979";
+    glow = "rgba(63, 185, 121, 0.35)";
     badge = "✓";
   } else if (status === "claimed") {
     fill = "#4D8DF6";
+    glow = "rgba(77, 141, 246, 0.4)";
     badge = pin.claimMinutesLeft ? `${pin.claimMinutesLeft}m` : "ON";
   } else if (status === "partial") {
     fill = "#36A89E";
+    glow = "rgba(54, 168, 158, 0.42)";
     badge = "½";
   } else if (pin.isFaded) {
     fill = "#7D7870";
+    glow = "rgba(125, 120, 112, 0.2)";
     badge = "?";
   } else if (pin.urgency === "high") {
     fill = "#E05A47";
-    ring = "rgba(224, 90, 71, 0.48)";
+    glow = "rgba(224, 90, 71, 0.52)";
     pulse = true;
   }
 
+  const activeFill = routeOrder ? "#E89143" : fill;
   const label = routeOrder ? String(routeOrder) : badge || (pin.countMax ? String(pin.countMax) : "•");
-  const size = isSelected || routeOrder ? 34 : 28;
-  const borderColor = routeOrder ? "#F4F1EA" : isSelected ? "#F4F1EA" : "#0C0E12";
-  const borderWidth = routeOrder || isSelected ? 2.5 : 2;
+  const size = isSelected || routeOrder ? 38 : 31;
+  const ringStroke = routeOrder || isSelected ? "#F4F1EA" : "rgba(9,11,15,0.85)";
   const showTag =
-    showLabels && (routeOrder || isSelected || pin.urgency === "high" || status === "partial" || status === "claimed");
+    showLabels &&
+    (routeOrder || isSelected || pin.urgency === "high" || status === "partial" || status === "claimed");
 
   const html = `
-    <div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};">
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};transition:transform 0.2s ease;">
       <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
         ${
           pulse && !routeOrder
-            ? `<span class="pin-pulse-ring" style="position:absolute;inset:-5px;border-radius:9999px;background:${ring};"></span>`
+            ? `<span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:${glow};"></span>`
             : ""
         }
         <div style="
           position:relative;
           width:${size}px;
           height:${size}px;
-          border-radius:9999px;
-          background:${routeOrder ? "#E89143" : fill};
-          border:${borderWidth}px solid ${borderColor};
-          box-shadow:0 4px 14px rgba(0,0,0,0.65);
+          border-radius:50% 50% 50% 6px;
+          transform:rotate(-45deg);
+          background:linear-gradient(145deg, ${activeFill}, ${activeFill}dd);
+          border:${isSelected || routeOrder ? "2.5px" : "2px"} solid ${ringStroke};
+          box-shadow:0 8px 20px rgba(0,0,0,0.68), 0 0 18px ${glow}, inset 0 1px 2px rgba(255,255,255,0.4);
           display:flex;
           align-items:center;
           justify-content:center;
-          color:#0C0E12;
-          font-weight:700;
-          font-size:${label.length > 2 ? "9.5px" : "11px"};
-          font-family:'JetBrains Mono',monospace;
-        ">${label}</div>
+        ">
+          <span style="
+            transform:rotate(45deg);
+            color:#090B0F;
+            font-weight:800;
+            font-size:${label.length > 2 ? "9px" : "11px"};
+            font-family:'JetBrains Mono',monospace;
+            letter-spacing:-0.02em;
+          ">${label}</span>
+        </div>
       </div>
       ${
         showTag
           ? `<div style="
-              margin-top:4px;
+              margin-top:6px;
               white-space:nowrap;
-              background:rgba(15,18,23,0.92);
-              border:1px solid ${routeOrder || isSelected ? "rgba(244,241,234,0.45)" : "rgba(244,241,234,0.12)"};
+              background:rgba(13,16,22,0.9);
+              backdrop-filter:blur(8px);
+              border:1px solid ${routeOrder || isSelected ? "rgba(245,188,130,0.6)" : "rgba(244,241,234,0.12)"};
               color:#F4F1EA;
               font-size:10px;
               font-weight:500;
-              padding:2px 7px;
+              padding:2px 8px;
               border-radius:9999px;
-              box-shadow:0 4px 12px rgba(0,0,0,0.55);
+              box-shadow:0 6px 16px rgba(0,0,0,0.6);
               pointer-events:none;
             ">${shortAreaTag(pin)}</div>`
           : ""
@@ -103,7 +118,7 @@ function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
     className: "awaaz-custom-pin",
     html,
     iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    iconAnchor: [size / 2, size],
   });
 }
 
@@ -112,8 +127,8 @@ function buildDropPinIcon() {
     className: "awaaz-drop-pin",
     html: `
       <div style="position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">
-        <span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(232,145,67,0.45);"></span>
-        <div style="width:18px;height:18px;border-radius:9999px;background:#E89143;border:3px solid #F4F1EA;box-shadow:0 0 18px rgba(232,145,67,0.75);"></div>
+        <span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(232,145,67,0.5);"></span>
+        <div style="width:18px;height:18px;border-radius:9999px;background:#E89143;border:3px solid #F4F1EA;box-shadow:0 0 20px rgba(232,145,67,0.85);"></div>
       </div>
     `,
     iconSize: [32, 32],
@@ -125,12 +140,12 @@ function buildStartIcon() {
   return L.divIcon({
     className: "awaaz-start-pin",
     html: `
-      <div style="width:26px;height:26px;border-radius:9999px;background:#F4F1EA;border:2.5px solid #0C0E12;box-shadow:0 4px 14px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;color:#0C0E12;font-weight:800;font-size:10px;">
+      <div style="width:28px;height:28px;border-radius:9999px;background:#F4F1EA;border:2.5px solid #090B0F;box-shadow:0 6px 16px rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;color:#090B0F;font-weight:800;font-size:10px;">
         GO
       </div>
     `,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
   });
 }
 
@@ -204,7 +219,7 @@ export default function IndoreMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusRequest) return;
-    map.flyTo([focusRequest.lat, focusRequest.lng], Math.max(map.getZoom(), 14), { duration: 0.7 });
+    map.flyTo([focusRequest.lat, focusRequest.lng], Math.max(map.getZoom(), 14), { duration: 0.75 });
   }, [focusRequest]);
 
   useEffect(() => {
@@ -261,16 +276,16 @@ export default function IndoreMap({
 
       if ((pin.effectiveStatus === "open" || pin.effectiveStatus === "partial") && !pin.isFaded) {
         const isHigh = pin.urgency === "high" || pin.groups?.includes("children") || pin.needs?.includes("medical");
-        const baseRadius = isUnclaimedProtected ? 290 : 170 + (pin.countMax || 3) * 28;
+        const baseRadius = isUnclaimedProtected ? 290 : 175 + (pin.countMax || 3) * 28;
         const radius = coldWaveActive ? baseRadius * 1.18 : baseRadius;
         L.circle([pin.lat, pin.lng], {
           radius,
           color: pin.effectiveStatus === "partial" ? "#36A89E" : isHigh ? "#E05A47" : "#E89143",
           weight: isUnclaimedProtected ? 1.2 : 0.8,
           dashArray: isUnclaimedProtected ? "5 6" : undefined,
-          opacity: isHigh ? 0.35 : 0.2,
+          opacity: isHigh ? 0.38 : 0.22,
           fillColor: pin.effectiveStatus === "partial" ? "#36A89E" : isHigh ? "#E05A47" : "#E89143",
-          fillOpacity: coldWaveActive ? 0.16 : isHigh ? 0.1 : 0.06,
+          fillOpacity: coldWaveActive ? 0.17 : isHigh ? 0.11 : 0.06,
           interactive: false,
         }).addTo(halosLayer);
       }
@@ -289,7 +304,7 @@ export default function IndoreMap({
          <div style="color:#847F76;font-size:10px;margin-top:2px;">Confidence ${confPct}%${
            isUnclaimedProtected ? " · Area blurred until claimed" : ""
          }</div>`,
-        { direction: "top", offset: [0, -14], className: "dark-pin-tooltip" }
+        { direction: "top", offset: [0, -28], className: "dark-pin-tooltip" }
       );
 
       marker.on("click", () => onSelectPin(pin));
@@ -304,10 +319,10 @@ export default function IndoreMap({
     layer.clearLayers();
 
     if (runPlan?.routeCoords?.length >= 2) {
-      L.polyline(runPlan.routeCoords, { color: "#E89143", weight: 7, opacity: 0.2 }).addTo(layer);
+      L.polyline(runPlan.routeCoords, { color: "#E89143", weight: 8, opacity: 0.22 }).addTo(layer);
 
       const line = L.polyline(runPlan.routeCoords, {
-        color: "#F4B678",
+        color: "#F5BC82",
         weight: 3,
         opacity: 0.95,
         dashArray: "7 7",
@@ -325,8 +340,19 @@ export default function IndoreMap({
     <div className="absolute inset-0 h-full w-full">
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Quiet Map Controls */}
-      <div className="absolute right-3 bottom-24 z-[850] flex flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#13161C]/92 shadow-xl shadow-black/50 backdrop-blur-xl">
+      {/* Subtle Atmospheric Edge Vignette (Dark Mode Only) */}
+      {darkMap && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[450]"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, transparent 58%, rgba(9, 11, 15, 0.58) 100%)",
+          }}
+        />
+      )}
+
+      {/* Map Controls */}
+      <div className="glass-panel absolute right-3 bottom-24 z-[850] flex flex-col overflow-hidden rounded-2xl">
         <button
           type="button"
           onClick={() => setShowLabels((v) => !v)}
@@ -350,10 +376,10 @@ export default function IndoreMap({
         </button>
       </div>
 
-      {/* Minimal Legend */}
+      {/* Minimal Floating Legend */}
       <div
-        className={`pointer-events-none absolute bottom-5 z-[800] hidden items-center gap-3.5 rounded-full border border-white/[0.08] bg-[#13161C]/88 px-4 py-2 text-[11px] text-[#9B968D] shadow-lg backdrop-blur-xl transition-all xl:flex ${
-          sidebarOpen ? "left-[366px]" : "left-3"
+        className={`glass-panel pointer-events-none absolute bottom-5 z-[800] hidden items-center gap-3.5 rounded-full px-4 py-2 text-[11px] text-[#9B968D] transition-all xl:flex ${
+          sidebarOpen ? "left-[380px]" : "left-3"
         }`}
       >
         <span className="inline-flex items-center gap-1.5">

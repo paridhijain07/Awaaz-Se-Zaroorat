@@ -62,7 +62,7 @@ export default function TrunkPlannerDrawer({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1150] flex max-h-[85vh] flex-col rounded-t-3xl border-t border-white/[0.1] bg-[#13161C]/98 shadow-2xl shadow-black/80 backdrop-blur-xl sm:inset-x-auto sm:left-4 sm:bottom-4 sm:top-[72px] sm:max-h-none sm:w-[400px] sm:rounded-3xl sm:border">
+    <div className="glass-panel animate-slide-left fixed inset-x-0 bottom-0 z-[1150] flex max-h-[85vh] flex-col rounded-t-3xl sm:inset-x-auto sm:left-3 sm:bottom-4 sm:top-[68px] sm:max-h-none sm:w-[400px] sm:rounded-3xl">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
         <div>

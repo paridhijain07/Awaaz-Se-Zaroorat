@@ -13,10 +13,10 @@ export default function FilterBar({ activeFilter, onSelect, counts, sidebarOpen 
   return (
     <div
       className={`pointer-events-none absolute top-3 right-3 z-[900] flex items-center justify-between gap-2 transition-all ${
-        sidebarOpen ? "left-3 lg:left-[366px]" : "left-3"
+        sidebarOpen ? "left-3 lg:left-[380px]" : "left-3"
       }`}
     >
-      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/[0.09] bg-[#13161C]/90 p-1 shadow-xl shadow-black/50 backdrop-blur-xl">
+      <div className="glass-panel pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl p-1">
         {FILTERS.map((f) => {
           const isActive = activeFilter === f.id;
           const count = counts[f.id] ?? 0;
