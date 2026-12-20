@@ -11,6 +11,7 @@ import {
   Cloud,
   MoreHorizontal,
   Award,
+  Shield,
 } from "lucide-react";
 import BrandLogo from "./BrandLogo.jsx";
 
@@ -27,6 +28,7 @@ export default function TopBar({
   onTogglePrivacyShield,
   mode,
   onOpenAwsStack,
+  onOpenCoordinator,
   onOpenNightBrief,
   stats,
   sidebarOpen,
@@ -230,6 +232,21 @@ export default function TopBar({
                 <span className="font-mono-num text-[10px] uppercase text-[#9B968D]">
                   {coldWaveActive ? "ON" : "OFF"}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenCoordinator();
+                  setMenuOpen(false);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-[#E5E0D5] hover:bg-white/[0.06]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Shield className="h-3.5 w-3.5 text-[#E89143]" />
+                  Coordinator Portal
+                </span>
+                <span className="font-mono-num text-[10px] uppercase text-[#9B968D]">Admin</span>
               </button>
 
               <button

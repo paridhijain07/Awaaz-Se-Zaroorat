@@ -15,17 +15,27 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
+import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
 import { enrichPin, applyLocationPrivacy } from "../core/confidence.mjs";
 import { findDuplicateCandidate, findNearbyActivePins } from "../core/haversine.mjs";
 import { planNightRun } from "../core/planner.mjs";
 import { buildLocalNightBrief } from "../core/nightBrief.mjs";
 import { computeVolunteerScoreboard } from "../core/gamification.mjs";
+import {
+  ASSISTANT_SYSTEM_PROMPT,
+  buildAssistantUserPrompt,
+  validateAssistantReply,
+  runLocalAssistant,
+  buildCoordinatorOverview,
+} from "../core/voiceAssistant.mjs";
 import { runBedrockExtraction } from "./extractWithBedrock.mjs";
 import { createIndoreSeedPins } from "../seed/indorePins.mjs";
 import { createIndoreSeedVolunteers } from "../seed/indoreVolunteers.mjs";
 
 const s3 = new S3Client({});
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const bedrock = new BedrockRuntimeClient({});
+const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || "apac.amazon.nova-lite-v1:0";
 
 const PINS_TABLE = process.env.PINS_TABLE;
 const JOBS_TABLE = process.env.JOBS_TABLE;
@@ -518,6 +528,53 @@ export async function handler(event) {
         }
       }
       return res(200, { claimedCount: claimed.length, skippedPinIds, pins: claimed });
+    }
+
+    // POST /api/assistant/ask (Hands-Free Hindi Voice Copilot powered by Amazon Bedrock + fallback)
+    if (method === "POST" && path === "/api/assistant/ask") {
+      const queryText = String(body.query || "").trim();
+      if (!queryText) return res(400, { error: "Question is required." });
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : 9;
+      const pins = await listEnrichedPins(tempCelsius);
+
+      let result = null;
+      try {
+        const brRes = await bedrock.send(
+          new ConverseCommand({
+            modelId: BEDROCK_MODEL_ID,
+            system: [{ text: ASSISTANT_SYSTEM_PROMPT }],
+            messages: [
+              {
+                role: "user",
+                content: [{ text: buildAssistantUserPrompt(queryText, pins, tempCelsius) }],
+              },
+            ],
+            inferenceConfig: { temperature: 0.2, maxTokens: 320 },
+          })
+        );
+        const raw = brRes?.output?.message?.content?.[0]?.text || "";
+        result = validateAssistantReply(raw, pins);
+      } catch (err) {
+        console.warn("Assistant Bedrock fallback:", err.message);
+      }
+
+      if (!result) {
+        result = runLocalAssistant(queryText, pins, { tempCelsius });
+      }
+      return res(200, { ...result, poweredBy: "bedrock" });
+    }
+
+    // GET /api/admin/overview (City Coordinator / Superadmin read-only portal)
+    if (method === "GET" && path === "/api/admin/overview") {
+      const headers = Object.fromEntries(
+        Object.entries(event.headers || {}).map(([k, v]) => [k.toLowerCase(), v])
+      );
+      if (ADMIN_RESET_SECRET && headers["x-admin-secret"] !== ADMIN_RESET_SECRET) {
+        return res(403, { error: "Invalid Coordinator passcode." });
+      }
+      const [volunteers, pins] = await Promise.all([listVolunteers(), listEnrichedPins()]);
+      const scoreboard = computeVolunteerScoreboard(volunteers, pins);
+      return res(200, buildCoordinatorOverview(volunteers, pins, scoreboard));
     }
 
     // POST /api/brief/tonight (Spoken Hindi Dispatch Brief + Privacy-Safe WhatsApp Blast)

@@ -10,7 +10,7 @@ Built for **Winter Hacks 2026** *(Bharat Builds Tour — WeMakeDevs × AWS Build
 
 [![Live on AWS Amplify](https://img.shields.io/badge/Live_Demo-AWS_Amplify-E89143?style=flat-square&logo=amazonaws&logoColor=white)](https://main.dxq2if3hjy5ls.amplifyapp.com/)
 [![AWS Region](https://img.shields.io/badge/AWS_Region-ap--south--1_(Mumbai)-232F3E?style=flat-square&logo=amazonaws&logoColor=white)](docs/AWS_DEPLOY_GUIDE.md)
-[![Unit Tests](https://img.shields.io/badge/Core_Tests-9%2F9_Passing-3FB979?style=flat-square)](backend/test/core.test.mjs)
+[![Unit Tests](https://img.shields.io/badge/Core_Tests-10%2F10_Passing-3FB979?style=flat-square)](backend/test/core.test.mjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
 
 [**Live App**](https://main.dxq2if3hjy5ls.amplifyapp.com/) · [**Architecture & API**](docs/ARCHITECTURE_AND_API.md) · [**AI Prompts & Voice Flow**](docs/AI_PROMPTS_AND_VOICE_FLOW.md) · [**AWS Deploy Guide**](docs/AWS_DEPLOY_GUIDE.md)
@@ -61,7 +61,8 @@ On cold winter nights, volunteers and small relief groups try to distribute blan
 - **Time-Boxed Claims (Zero Ghost Claims):** Volunteers choose a `30 / 60 / 90 min` ETA. DynamoDB conditional writes prevent race-condition double claims, and uncompleted claims automatically revert to `open` at read time.
 - **Partial Fulfillment:** Volunteers carrying only 2 spare blankets can log a partial drop without falsely closing a spot that still needs help.
 - **Cold-Night Priority & Live Weather:** Pulls live Indore temperature via Open-Meteo (with an interactive `4°C Cold Wave` demo toggle) to weight vulnerable spots (children, elderly, medical).
-- **Hands-Free Hindi Readback (`Suno`) & Tonight's Dispatch Brief:** Speaks spot details and tonight's city briefing aloud in Hindi, and generates a privacy-safe area-level WhatsApp summary.
+- **Hands-Free Hindi Voice Assistant (`Ask Awaaz`) & Readback (`Suno`):** Volunteers driving at night can speak Hindi/Hinglish queries (*"Sabse urgent spot kahan hai?"*, *"6 kambal hain, route banao"*) answered via **Amazon Bedrock Converse API** with spoken Hindi replies + direct map/route actions, plus a privacy-safe WhatsApp Night Brief.
+- **City Coordinator / Superadmin Portal:** Passcode-protected oversight console (`••• → Coordinator Portal`) tracking city-wide KPIs, NGO/campus circle impact, volunteer Dignity Pledge & reliability status, full delivery/claim audit trail (accountability for *Fog of Warmth*), and **1-tap CSV export**.
 
 ### 4. "My Trunk Tonight" — Smart Night-Run Planner
 - Enter what is currently in your trunk (`blankets`, `food packets`, `warm clothes`), available time, and Indore starting point.

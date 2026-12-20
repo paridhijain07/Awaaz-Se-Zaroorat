@@ -208,6 +208,24 @@ export async function claimNightRun(volunteer, stops) {
   );
 }
 
+export async function askVoiceAssistant(volunteer, { query, tempCelsius = 9 }) {
+  return handleJson(
+    await fetch(apiUrl("/api/assistant/ask"), {
+      method: "POST",
+      headers: getHeaders(volunteer),
+      body: JSON.stringify({ query, tempCelsius }),
+    })
+  );
+}
+
+export async function fetchCoordinatorOverview(volunteer, adminSecret = "") {
+  return handleJson(
+    await fetch(apiUrl("/api/admin/overview"), {
+      headers: getHeaders(volunteer, adminSecret ? { "X-Admin-Secret": adminSecret } : {}),
+    })
+  );
+}
+
 export async function fetchTonightBrief(volunteer, { tempCelsius = 9 } = {}) {
   return handleJson(
     await fetch(apiUrl("/api/brief/tonight"), {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Loader2, Sparkles, CheckCircle2, MapPin, Route, Megaphone, Award } from "lucide-react";
+import { Mic, Loader2, Sparkles, CheckCircle2, MapPin, Route, Megaphone, Award, MessageCircle } from "lucide-react";
 
 import * as api from "./api.js";
 import { fetchIndoreLiveWeather } from "./utils/weather.js";
@@ -16,6 +16,8 @@ import TrunkPlannerDrawer from "./components/TrunkPlannerDrawer.jsx";
 import NightBriefModal from "./components/NightBriefModal.jsx";
 import AwsStackModal from "./components/AwsStackModal.jsx";
 import ImpactModal from "./components/ImpactModal.jsx";
+import VoiceAssistantModal from "./components/VoiceAssistantModal.jsx";
+import CoordinatorModal from "./components/CoordinatorModal.jsx";
 
 const STORAGE_KEY = "awaaz_volunteer_v1";
 const INDORE_DEFAULT = { lat: 22.7196, lng: 75.8577 };
@@ -68,6 +70,8 @@ export default function App() {
   const [nightBrief, setNightBrief] = useState(null);
   const [awsModalOpen, setAwsModalOpen] = useState(false);
   const [impactOpen, setImpactOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [coordinatorOpen, setCoordinatorOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState(null);
   const [celebration, setCelebration] = useState(null);
   const prevUnlockRef = useRef({ initialized: false, tierId: null, earnedIds: new Set() });
@@ -426,6 +430,7 @@ export default function App() {
         }}
         mode={backendMode}
         onOpenAwsStack={() => setAwsModalOpen(true)}
+        onOpenCoordinator={() => setCoordinatorOpen(true)}
         onOpenNightBrief={handleOpenNightBrief}
         stats={{
           open: filterCounts.open + filterCounts.partial,
@@ -588,6 +593,20 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSelectedPinId(null);
+                  setPlannerOpen(false);
+                  setAssistantOpen(true);
+                }}
+                title="Hands-Free Hindi Voice Assistant"
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.04] px-4 text-xs font-semibold text-[#F4F1EA] transition hover:border-[#E89143]/50 hover:bg-white/[0.08] sm:text-sm"
+              >
+                <MessageCircle className="h-4 w-4 text-[#E89143]" />
+                <span>Ask Awaaz</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPinId(null);
                   setSidebarOpen(false);
                   setPlannerOpen((v) => !v);
                 }}
@@ -734,6 +753,37 @@ export default function App() {
           volunteer={volunteer}
           leaderboard={leaderboard}
           onClose={() => setImpactOpen(false)}
+        />
+
+        {/* Hands-Free Hindi Voice Assistant ("Awaaz Copilot") */}
+        <VoiceAssistantModal
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          onAsk={(query) => api.askVoiceAssistant(volunteer, { query, tempCelsius: effectiveTempC })}
+          onFocusPin={(pinId) => {
+            const match = pins.find((p) => p.pinId === pinId);
+            if (match) handleSelectPinAndFocus(match);
+          }}
+          onLaunchPlan={(suggested) => {
+            setPlannerOpen(true);
+            setSidebarOpen(false);
+            handleGeneratePlan({
+              startLat: 22.7533,
+              startLng: 75.8937,
+              blankets: suggested.blankets ?? 6,
+              food: suggested.food ?? 4,
+              warmClothes: 0,
+              timeBudgetMinutes: suggested.timeBudgetMinutes ?? 60,
+            });
+          }}
+          onOpenNightBrief={handleOpenNightBrief}
+        />
+
+        {/* City Coordinator / Superadmin Oversight Portal */}
+        <CoordinatorModal
+          open={coordinatorOpen}
+          onClose={() => setCoordinatorOpen(false)}
+          onFetchOverview={(secret) => api.fetchCoordinatorOverview(volunteer, secret)}
         />
       </main>
     </div>

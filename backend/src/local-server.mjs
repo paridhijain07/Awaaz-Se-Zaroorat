@@ -19,6 +19,7 @@ import { makeFallbackAiResult } from "./core/validator.mjs";
 import { planNightRun } from "./core/planner.mjs";
 import { buildLocalNightBrief } from "./core/nightBrief.mjs";
 import { computeVolunteerScoreboard } from "./core/gamification.mjs";
+import { runLocalAssistant, buildCoordinatorOverview } from "./core/voiceAssistant.mjs";
 import { createIndoreSeedPins } from "./seed/indorePins.mjs";
 import { createIndoreSeedVolunteers } from "./seed/indoreVolunteers.mjs";
 
@@ -592,6 +593,29 @@ const server = http.createServer(async (req, res) => {
       }
       saveDb(db);
       return sendJson(res, 200, { claimedCount: claimedPins.length, pins: claimedPins });
+    }
+
+    // Hands-Free Hindi Voice Assistant ("Awaaz Copilot")
+    if (method === "POST" && pathname === "/api/assistant/ask") {
+      const body = await readJsonBody(req);
+      const queryText = String(body.query || "").trim();
+      if (!queryText) return sendJson(res, 400, { error: "Question is required." });
+      const tempCelsius = typeof body.tempCelsius === "number" ? body.tempCelsius : NIGHT_TEMP_C;
+      const pins = getEnrichedPins(tempCelsius);
+      const result = runLocalAssistant(queryText, pins, { tempCelsius });
+      return sendJson(res, 200, { ...result, poweredBy: "local-copilot" });
+    }
+
+    // City Coordinator / Superadmin Read-Only Portal
+    if (method === "GET" && pathname === "/api/admin/overview") {
+      const secret = String(req.headers["x-admin-secret"] || "").trim();
+      const expected = (process.env.ADMIN_RESET_SECRET || "indore-reset-2026").trim();
+      if (secret && secret !== expected) {
+        return sendJson(res, 403, { error: "Invalid Coordinator passcode. Demo passcode: indore-reset-2026" });
+      }
+      const pins = getEnrichedPins();
+      const scoreboard = computeVolunteerScoreboard(db.volunteers || [], pins);
+      return sendJson(res, 200, buildCoordinatorOverview(db.volunteers || [], pins, scoreboard));
     }
 
     // Tonight's AI Dispatch Brief (Spoken Hindi + Privacy-Safe WhatsApp Blast)

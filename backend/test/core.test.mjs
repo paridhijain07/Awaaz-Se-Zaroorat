@@ -8,6 +8,7 @@ import { parseHinglishLocally } from "../src/core/hinglishParser.mjs";
 import { planNightRun } from "../src/core/planner.mjs";
 import { buildLocalNightBrief } from "../src/core/nightBrief.mjs";
 import { computeVolunteerScoreboard } from "../src/core/gamification.mjs";
+import { runLocalAssistant, buildCoordinatorOverview } from "../src/core/voiceAssistant.mjs";
 import { createIndoreSeedPins } from "../src/seed/indorePins.mjs";
 import { createIndoreSeedVolunteers } from "../src/seed/indoreVolunteers.mjs";
 
@@ -244,4 +245,24 @@ test("gamification scoring blocks unconfirmed report spam, penalizes ghost claim
   assert.ok(siddharth.sevaScore >= 80, `expected high score for Siddharth, got ${siddharth.sevaScore}`);
   assert.equal(siddharth.tier.id, "scout");
   assert.ok(board.circles.length >= 4);
+});
+
+test("Awaaz Copilot answers Hinglish route/medical queries and Coordinator overview computes audit log", () => {
+  const volunteers = createIndoreSeedVolunteers();
+  const pins = createIndoreSeedPins().map((p) => enrichPin(p, { tempCelsius: 9 }));
+
+  const routeAns = runLocalAssistant("Mere paas 6 kambal aur 4 khana hai, route banao", pins);
+  assert.equal(routeAns.intent, "plan_run");
+  assert.equal(routeAns.suggestedPlan.blankets, 6);
+  assert.equal(routeAns.suggestedPlan.food, 4);
+
+  const medAns = runLocalAssistant("Medical emergency kahan hai?", pins);
+  assert.equal(medAns.intent, "medical_alert");
+  assert.equal(medAns.targetPinId, "pin_ind_09");
+
+  const board = computeVolunteerScoreboard(volunteers, pins);
+  const overview = buildCoordinatorOverview(volunteers, pins, board);
+  assert.equal(overview.kpis.totalPins, 11);
+  assert.ok(overview.kpis.totalBlanketsDelivered >= 5);
+  assert.ok(overview.auditLog.length >= 15);
 });
