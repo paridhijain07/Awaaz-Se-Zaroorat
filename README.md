@@ -8,12 +8,12 @@
 
 Built for **Winter Hacks 2026** *(Bharat Builds Tour — WeMakeDevs × AWS Builder Center)* · Pilot City: **Indore, Madhya Pradesh**
 
-[![Live on AWS Amplify](https://img.shields.io/badge/Live_Demo-AWS_Amplify-E89143?style=flat-square&logo=amazonaws&logoColor=white)](https://main.d34b74p781y95i.amplifyapp.com/)
+[![Live on AWS Amplify](https://img.shields.io/badge/Live_Demo-AWS_Amplify-E89143?style=flat-square&logo=amazonaws&logoColor=white)](https://main.dxq2if3hjy5ls.amplifyapp.com/)
 [![AWS Region](https://img.shields.io/badge/AWS_Region-ap--south--1_(Mumbai)-232F3E?style=flat-square&logo=amazonaws&logoColor=white)](docs/AWS_DEPLOY_GUIDE.md)
 [![Unit Tests](https://img.shields.io/badge/Core_Tests-9%2F9_Passing-3FB979?style=flat-square)](backend/test/core.test.mjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
 
-[**Live App**](https://main.d34b74p781y95i.amplifyapp.com/) · [**Architecture & API**](docs/ARCHITECTURE_AND_API.md) · [**AI Prompts & Voice Flow**](docs/AI_PROMPTS_AND_VOICE_FLOW.md) · [**AWS Deploy Guide**](docs/AWS_DEPLOY_GUIDE.md)
+[**Live App**](https://main.dxq2if3hjy5ls.amplifyapp.com/) · [**Architecture & API**](docs/ARCHITECTURE_AND_API.md) · [**AI Prompts & Voice Flow**](docs/AI_PROMPTS_AND_VOICE_FLOW.md) · [**AWS Deploy Guide**](docs/AWS_DEPLOY_GUIDE.md)
 
 </div>
 
@@ -22,7 +22,7 @@ Built for **Winter Hacks 2026** *(Bharat Builds Tour — WeMakeDevs × AWS Build
 > *"Volunteers don't lack blankets — they lack a reliable picture of tonight, so we turn a 10-second voice note into one."*
 
 ### Try the Live Deployment
-- **URL:** https://main.d34b74p781y95i.amplifyapp.com/
+- **URL:** https://main.dxq2if3hjy5ls.amplifyapp.com/
 - **Volunteer Circle Invite Code:** `INDORE2026` *(register with your name, or sign in under Returning Volunteer with `priya@indorerelief.example`)*
 - **Note:** All map locations, counts, and volunteer profiles shown in the demo are **staged for Indore** to protect the privacy of real unhoused individuals.
 
