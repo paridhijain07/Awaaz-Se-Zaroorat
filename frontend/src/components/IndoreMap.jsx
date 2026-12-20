@@ -22,48 +22,56 @@ function shortAreaTag(pin) {
 }
 
 /**
- * Sculpted teardrop beacon pin with subtle inner sheen + crisp floating tag.
+ * High-contrast teardrop beacon pin with crisp white border + deep shadow
+ * (Apple/Google Maps contrast formula — 100% legible on BOTH Dark & Daylight maps).
  */
 function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
   const status = pin.effectiveStatus;
-  let fill = "#E89143";
-  let glow = "rgba(232, 145, 67, 0.38)";
+  let fill = "#F59E0B";
+  let textColor = "#090B0F";
+  let glow = "rgba(245, 158, 11, 0.55)";
   let badge = "";
   let pulse = false;
-  const opacity = pin.isFaded ? 0.45 : 1;
+  const opacity = pin.isFaded ? 0.72 : 1;
 
   if (status === "served") {
-    fill = "#3FB979";
-    glow = "rgba(63, 185, 121, 0.35)";
+    fill = "#16A34A";
+    textColor = "#FFFFFF";
+    glow = "rgba(22, 163, 74, 0.5)";
     badge = "✓";
   } else if (status === "claimed") {
-    fill = "#4D8DF6";
-    glow = "rgba(77, 141, 246, 0.4)";
+    fill = "#2563EB";
+    textColor = "#FFFFFF";
+    glow = "rgba(37, 99, 235, 0.55)";
     badge = pin.claimMinutesLeft ? `${pin.claimMinutesLeft}m` : "ON";
   } else if (status === "partial") {
-    fill = "#36A89E";
-    glow = "rgba(54, 168, 158, 0.42)";
+    fill = "#0D9488";
+    textColor = "#FFFFFF";
+    glow = "rgba(13, 148, 136, 0.55)";
     badge = "½";
   } else if (pin.isFaded) {
-    fill = "#7D7870";
-    glow = "rgba(125, 120, 112, 0.2)";
+    fill = "#475569";
+    textColor = "#F8FAFC";
+    glow = "rgba(71, 85, 105, 0.35)";
     badge = "?";
   } else if (pin.urgency === "high") {
-    fill = "#E05A47";
-    glow = "rgba(224, 90, 71, 0.52)";
+    fill = "#EF4444";
+    textColor = "#FFFFFF";
+    glow = "rgba(239, 68, 68, 0.65)";
     pulse = true;
   }
 
-  const activeFill = routeOrder ? "#E89143" : fill;
+  const activeFill = routeOrder ? "#F59E0B" : fill;
+  const activeText = routeOrder ? "#090B0F" : textColor;
   const label = routeOrder ? String(routeOrder) : badge || (pin.countMax ? String(pin.countMax) : "•");
-  const size = isSelected || routeOrder ? 38 : 31;
-  const ringStroke = routeOrder || isSelected ? "#F4F1EA" : "rgba(9,11,15,0.85)";
+  const size = isSelected || routeOrder ? 44 : 36;
+  const ringStroke = routeOrder ? "#FEF08A" : "#FFFFFF";
   const showTag =
     showLabels &&
     (routeOrder || isSelected || pin.urgency === "high" || status === "partial" || status === "claimed");
 
   const html = `
-    <div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};transition:transform 0.2s ease;">
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;opacity:${opacity};">
       <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
         ${
           pulse && !routeOrder
@@ -76,18 +84,18 @@ function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
           height:${size}px;
           border-radius:50% 50% 50% 6px;
           transform:rotate(-45deg);
-          background:linear-gradient(145deg, ${activeFill}, ${activeFill}dd);
-          border:${isSelected || routeOrder ? "2.5px" : "2px"} solid ${ringStroke};
-          box-shadow:0 8px 20px rgba(0,0,0,0.68), 0 0 18px ${glow}, inset 0 1px 2px rgba(255,255,255,0.4);
+          background:${activeFill};
+          border:${isSelected || routeOrder ? "3px" : "2.5px"} solid ${ringStroke};
+          box-shadow:0 6px 18px rgba(0,0,0,0.85), 0 0 14px ${glow};
           display:flex;
           align-items:center;
           justify-content:center;
         ">
           <span style="
             transform:rotate(45deg);
-            color:#090B0F;
+            color:${activeText};
             font-weight:800;
-            font-size:${label.length > 2 ? "9px" : "11px"};
+            font-size:${label.length > 2 ? "10px" : "13px"};
             font-family:'JetBrains Mono',monospace;
             letter-spacing:-0.02em;
           ">${label}</span>
@@ -98,15 +106,14 @@ function buildPinIcon(pin, isSelected, routeOrder, showLabels) {
           ? `<div style="
               margin-top:6px;
               white-space:nowrap;
-              background:rgba(13,16,22,0.9);
-              backdrop-filter:blur(8px);
-              border:1px solid ${routeOrder || isSelected ? "rgba(245,188,130,0.6)" : "rgba(244,241,234,0.12)"};
-              color:#F4F1EA;
-              font-size:10px;
-              font-weight:500;
+              background:rgba(9,11,15,0.95);
+              border:1.5px solid ${routeOrder || isSelected ? "#F5BC82" : "rgba(255,255,255,0.28)"};
+              color:#FFFFFF;
+              font-size:10.5px;
+              font-weight:700;
               padding:2px 8px;
               border-radius:9999px;
-              box-shadow:0 6px 16px rgba(0,0,0,0.6);
+              box-shadow:0 4px 14px rgba(0,0,0,0.75);
               pointer-events:none;
             ">${shortAreaTag(pin)}</div>`
           : ""
@@ -340,17 +347,6 @@ export default function IndoreMap({
     <div className="absolute inset-0 h-full w-full">
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Subtle Atmospheric Edge Vignette (Dark Mode Only) */}
-      {darkMap && (
-        <div
-          className="pointer-events-none absolute inset-0 z-[450]"
-          style={{
-            background:
-              "radial-gradient(ellipse at center, transparent 58%, rgba(9, 11, 15, 0.58) 100%)",
-          }}
-        />
-      )}
-
       {/* Map Controls */}
       <div className="glass-panel absolute right-3 bottom-24 z-[850] flex flex-col overflow-hidden rounded-2xl">
         <button
@@ -378,21 +374,21 @@ export default function IndoreMap({
 
       {/* Minimal Floating Legend */}
       <div
-        className={`glass-panel pointer-events-none absolute bottom-5 z-[800] hidden items-center gap-3.5 rounded-full px-4 py-2 text-[11px] text-[#9B968D] transition-all xl:flex ${
+        className={`glass-panel pointer-events-none absolute bottom-5 z-[800] hidden items-center gap-3.5 rounded-full px-4 py-2 text-[11px] text-[#E5E0D5] transition-all xl:flex ${
           sidebarOpen ? "left-[380px]" : "left-3"
         }`}
       >
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#E05A47]" /> Urgent
+          <span className="h-2.5 w-2.5 rounded-full bg-[#EF4444] ring-1 ring-white/80" /> Urgent
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#36A89E]" /> Partial
+          <span className="h-2.5 w-2.5 rounded-full bg-[#0D9488] ring-1 ring-white/80" /> Partial
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#4D8DF6]" /> Claimed
+          <span className="h-2.5 w-2.5 rounded-full bg-[#2563EB] ring-1 ring-white/80" /> Claimed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#3FB979]" /> Served
+          <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A] ring-1 ring-white/80" /> Served
         </span>
       </div>
     </div>

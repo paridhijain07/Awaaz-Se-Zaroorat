@@ -11,6 +11,7 @@ import {
   Unlock,
   Navigation,
   PhoneCall,
+  Award,
 } from "lucide-react";
 
 function timeAgoLabel(iso) {
@@ -25,6 +26,7 @@ function timeAgoLabel(iso) {
 export default function PinDetailSheet({
   pin,
   volunteer,
+  tierByVolunteerId,
   busy,
   privacyShield,
   isSpeaking,
@@ -52,6 +54,8 @@ export default function PinDetailSheet({
     !pin.landmarkLocked && (!privacyShield || status === "claimed" || status === "served");
   const hasMedicalAlert = pin.needs?.includes("medical");
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}&travelmode=driving`;
+  const reporterTier = tierByVolunteerId?.[pin.reportedBy?.volunteerId];
+  const claimerTier = tierByVolunteerId?.[pin.activeClaim?.volunteerId];
 
   const countText =
     pin.countMin == null && pin.countMax == null
@@ -215,8 +219,15 @@ export default function PinDetailSheet({
             <div className="flex items-center gap-2.5">
               <Clock className="h-4 w-4 shrink-0 text-[#7AAAF8]" />
               <div>
-                <div className="font-semibold text-[#F4F1EA]">
-                  Claimed by {pin.activeClaim.name} {isClaimedByMe ? "(You)" : ""}
+                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#F4F1EA]">
+                  <span>
+                    Claimed by {pin.activeClaim.name} {isClaimedByMe ? "(You)" : ""}
+                  </span>
+                  {claimerTier?.label && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#E89143]/30 bg-[#E89143]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#F5BC82]">
+                      <Award className="h-2.5 w-2.5" /> {claimerTier.label}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] text-[#9B968D]">
                   Auto-releases in <span className="font-mono-num text-[#F4F1EA]">{pin.claimMinutesLeft}m</span>
@@ -269,9 +280,15 @@ export default function PinDetailSheet({
             <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#D8D3C8]">
               “{pin.transcript}”
             </p>
-            <div className="mt-2 text-[11px] text-[#6B675F]">
-              {pin.reportedBy?.name || "Volunteer"} · {timeAgoLabel(pin.createdAt)} ·{" "}
-              {pin.confirmations?.length || 0} confirmations
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6B675F]">
+              <span className="text-[#9B968D]">{pin.reportedBy?.name || "Volunteer"}</span>
+              {reporterTier?.label && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#E89143]/25 bg-[#E89143]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#F5BC82]">
+                  <Award className="h-2.5 w-2.5" /> {reporterTier.label}
+                </span>
+              )}
+              <span>· {timeAgoLabel(pin.createdAt)}</span>
+              <span>· {pin.confirmations?.length || 0} confirmations</span>
             </div>
           </div>
         )}

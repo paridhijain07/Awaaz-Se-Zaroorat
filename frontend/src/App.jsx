@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Mic, Loader2, Sparkles, CheckCircle2, MapPin, Route, Megaphone } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Loader2, Sparkles, CheckCircle2, MapPin, Route, Megaphone, Award } from "lucide-react";
 
 import * as api from "./api.js";
 import { fetchIndoreLiveWeather } from "./utils/weather.js";
@@ -69,6 +69,8 @@ export default function App() {
   const [awsModalOpen, setAwsModalOpen] = useState(false);
   const [impactOpen, setImpactOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState(null);
+  const [celebration, setCelebration] = useState(null);
+  const prevUnlockRef = useRef({ initialized: false, tierId: null, earnedIds: new Set() });
 
   // Toast feedback
   const [toast, setToast] = useState(null);
@@ -84,6 +86,45 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    if (!celebration) return;
+    const t = setTimeout(() => setCelebration(null), 5800);
+    return () => clearTimeout(t);
+  }, [celebration]);
+
+  // Detect live Badge Unlock or Trust Tier level-up!
+  useEffect(() => {
+    const profile = leaderboard?.myProfile;
+    if (!profile) return;
+    const currentEarned = new Set((profile.badges || []).filter((b) => b.earned).map((b) => b.id));
+    const currentTierId = profile.tier?.id || "new";
+
+    if (!prevUnlockRef.current.initialized) {
+      prevUnlockRef.current = { initialized: true, tierId: currentTierId, earnedIds: currentEarned };
+      return;
+    }
+
+    const tierRank = { new: 0, scout: 1, guardian: 2 };
+    const leveledUp = (tierRank[currentTierId] ?? 0) > (tierRank[prevUnlockRef.current.tierId] ?? 0);
+    const newlyUnlocked = (profile.badges || []).find(
+      (b) => b.earned && !prevUnlockRef.current.earnedIds.has(b.id)
+    );
+
+    if (leveledUp) {
+      setCelebration({
+        title: `Trust Tier Up: ${profile.tier.label}!`,
+        subtitle: `Your confirmations now carry +${Math.round((profile.tier.confirmWeight || 0.2) * 100)}% map confidence.`,
+      });
+    } else if (newlyUnlocked) {
+      setCelebration({
+        title: `Badge Unlocked: ${newlyUnlocked.label}`,
+        subtitle: newlyUnlocked.criteria,
+      });
+    }
+
+    prevUnlockRef.current = { initialized: true, tierId: currentTierId, earnedIds: currentEarned };
+  }, [leaderboard?.myProfile]);
 
   // Fetch backend health + live Indore temperature
   useEffect(() => {
@@ -486,6 +527,26 @@ export default function App() {
           </div>
         )}
 
+        {/* Live Badge / Trust Tier Unlock Celebration Banner */}
+        {celebration && (
+          <button
+            type="button"
+            onClick={() => {
+              setCelebration(null);
+              setImpactOpen(true);
+            }}
+            className="animate-panel-enter fixed top-20 left-1/2 z-[1350] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#E89143]/70 bg-gradient-to-r from-[#231911]/98 via-[#171B24]/98 to-[#13161C]/98 px-4 py-3 text-left shadow-2xl shadow-[#E89143]/25 backdrop-blur-xl"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#F5BC82] to-[#D97228] text-[#090B0F] shadow-md">
+              <Award className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#F5BC82]">{celebration.title}</div>
+              <div className="text-[11px] text-[#D8D3C8]">{celebration.subtitle}</div>
+            </div>
+          </button>
+        )}
+
         {/* Toast Banner */}
         {toast && (
           <div
@@ -552,6 +613,7 @@ export default function App() {
         <PinDetailSheet
           pin={selectedPin}
           volunteer={volunteer}
+          tierByVolunteerId={leaderboard?.tierByVolunteerId}
           busy={actionBusy}
           privacyShield={privacyShield}
           isSpeaking={speakingPinId === selectedPin?.pinId}

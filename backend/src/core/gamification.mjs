@@ -50,36 +50,63 @@ export function getTrustTier(sevaScore, reliabilityPct = 100) {
 }
 
 function evaluateBadges(stats, profile) {
+  const totalActions = stats.confirmations + stats.partialDeliveries + stats.servedCount + stats.verifiedReports;
+  const completedRuns = stats.servedCount + stats.partialDeliveries;
+
   return [
     {
       id: "dignity_pledged",
-      label: "Dignity Pledged",
+      label: "Dignity Guardian",
       criteria: "Accepted zero-photos & zero-names privacy pledge",
       earned: Boolean(profile?.pledgeAcceptedAt),
+      current: profile?.pledgeAcceptedAt ? 1 : 0,
+      target: 1,
+      unit: "pledge",
     },
     {
       id: "voice_pioneer",
       label: "Voice Pioneer",
       criteria: "1+ voice report verified by a peer",
       earned: stats.verifiedReports >= 1,
+      current: Math.min(1, stats.verifiedReports),
+      target: 1,
+      unit: "verified report",
     },
     {
       id: "night_scout",
       label: "Night Scout",
-      criteria: "2+ peer confirmations keeping the map fresh",
+      criteria: "2+ field confirmations keeping Indore's map fresh",
       earned: stats.confirmations >= 2,
+      current: Math.min(2, stats.confirmations),
+      target: 2,
+      unit: "confirms",
     },
     {
       id: "warmth_runner",
       label: "Warmth Runner",
       criteria: "5+ blankets or meals delivered tonight",
       earned: stats.itemsDelivered >= 5,
+      current: Math.min(5, stats.itemsDelivered),
+      target: 5,
+      unit: "items",
     },
     {
       id: "zero_ghost",
-      label: "Zero-Ghost Guardian",
-      criteria: "Completed deliveries/served runs with 0 expired claims",
-      earned: stats.servedCount + stats.partialDeliveries >= 1 && stats.expiredClaims === 0,
+      label: "Zero-Ghost Hero",
+      criteria: "Completed delivery/served run with 0 expired claims",
+      earned: completedRuns >= 1 && stats.expiredClaims === 0,
+      current: stats.expiredClaims === 0 ? Math.min(1, completedRuns) : 0,
+      target: 1,
+      unit: "on-time run",
+    },
+    {
+      id: "cold_wave_responder",
+      label: "Cold-Wave Responder",
+      criteria: "Active field relief on a <10°C Indore winter night",
+      earned: totalActions >= 1,
+      current: Math.min(1, totalActions),
+      target: 1,
+      unit: "night action",
     },
   ];
 }
@@ -243,15 +270,19 @@ export function computeVolunteerScoreboard(volunteers = [], enrichedPins = []) {
     .sort((a, b) => b.sevaScore - a.sevaScore)
     .map((c, idx) => ({ ...c, rank: idx + 1 }));
 
-  // Build quick lookup map for trust-weighted confirmations in confidence.mjs
+  // Build quick lookup maps for trust-weighted confirmations and Pin Detail Trust Tier display
   const trustWeightByVolunteerId = Object.fromEntries(
     volunteerList.map((v) => [v.volunteerId, v.tier.confirmWeight])
+  );
+  const tierByVolunteerId = Object.fromEntries(
+    volunteerList.map((v) => [v.volunteerId, { label: v.tier.label, id: v.tier.id, circle: v.circle }])
   );
 
   return {
     volunteers: volunteerList,
     circles,
     trustWeightByVolunteerId,
+    tierByVolunteerId,
     scoringRules: SCORING_RULES,
   };
 }
