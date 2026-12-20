@@ -147,18 +147,19 @@ export async function markPinCleared(volunteer, pinId) {
 }
 
 export async function uploadVoiceNote(volunteer, { blob, contentType, ext, lat, lng, source, transcriptHint, fileName }) {
-  const { jobId, uploadUrl } = await handleJson(
+  const cleanType = String(contentType || "audio/webm").split(";")[0].toLowerCase();
+  const { jobId, uploadUrl, contentType: signedContentType } = await handleJson(
     await fetch(apiUrl("/api/upload-url"), {
       method: "POST",
       headers: getHeaders(volunteer),
-      body: JSON.stringify({ contentType, ext, lat, lng, source, transcriptHint, fileName }),
+      body: JSON.stringify({ contentType: cleanType, ext, lat, lng, source, transcriptHint, fileName }),
     })
   );
 
   const putUrl = uploadUrl.startsWith("http") ? uploadUrl : apiUrl(uploadUrl);
   const putRes = await fetch(putUrl, {
     method: "PUT",
-    headers: { "Content-Type": contentType || "audio/webm" },
+    headers: { "Content-Type": signedContentType || cleanType },
     body: blob,
   });
 

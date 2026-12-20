@@ -46,6 +46,7 @@ export default function VoiceCaptureModal({
   onUpdateLocation,
   onClose,
   onSubmitAudioJob,
+  onSubmitSampleTranscript,
 }) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -201,10 +202,22 @@ export default function VoiceCaptureModal({
     try {
       const targetLat = override?.lat ?? draftLocation.lat;
       const targetLng = override?.lng ?? draftLocation.lng;
-      const blob =
-        override?.blob ||
-        audioBlob ||
-        new Blob([override?.transcript || transcriptHint || "voice note"], { type: "audio/webm" });
+
+      // Sample demo clips have real Hinglish text without an audio binary — send directly to live Bedrock!
+      if (override?.transcript && !override?.blob && onSubmitSampleTranscript) {
+        await onSubmitSampleTranscript({
+          transcript: override.transcript,
+          lat: targetLat,
+          lng: targetLng,
+        });
+        return;
+      }
+
+      const blob = override?.blob || audioBlob;
+      if (!blob) {
+        setError("Please record a voice note or import an audio file first.");
+        return;
+      }
 
       const ext = fileName ? (fileName.split(".").pop() || "ogg").toLowerCase() : "webm";
       const contentType = blob.type || (ext === "ogg" || ext === "opus" ? "audio/ogg" : "audio/webm");
@@ -215,9 +228,9 @@ export default function VoiceCaptureModal({
         ext,
         lat: targetLat,
         lng: targetLng,
-        source: override ? "mic" : audioSource,
-        transcriptHint: override?.transcript ?? transcriptHint,
-        fileName: fileName || (override ? `${override.id}.webm` : "voice-note.webm"),
+        source: audioSource,
+        transcriptHint,
+        fileName: fileName || "voice-note.webm",
       });
 
       setAudioBlob(null);

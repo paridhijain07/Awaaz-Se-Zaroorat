@@ -34,6 +34,7 @@ Return ONLY valid JSON matching this exact schema — no markdown fences, no com
 
 Strict Rules:
 1. Script flexibility: Handle Devanagari ("कंबल", "बच्चे", "फ्लाईओवर"), Romanized Hinglish ("kambal", "bachche", "bujurg"), and English identically.
+   - CRITICAL Hindi distinction: "bache hain" / "बचे हैं" means REMAINING people left to help, NOT children! Only include "children" in groups when the speaker explicitly mentions kids/children ("bachche", "chhota bachcha", "kids", "बच्चे").
 2. Preserve vague ranges:
    - "kuch 5-6 log" -> countMin: 5, countMax: 6
    - "lagbhag 4 log" -> countMin: 3, countMax: 5

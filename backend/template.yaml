@@ -11,9 +11,9 @@ Parameters:
     Description: Amazon Bedrock model ID (e.g., amazon.nova-lite-v1:0 or anthropic.claude-3-5-haiku-20241022-v1:0)
   TranscribeMode:
     Type: String
-    Default: multi
-    AllowedValues: [multi, hi-IN]
-    Description: "'multi' enables IdentifyMultipleLanguages (hi-IN + en-IN); 'hi-IN' forces Hindi."
+    Default: hi-IN
+    AllowedValues: [hi-IN, multi]
+    Description: "'hi-IN' is best for short 10s Hindi/Hinglish clips; 'multi' enables IdentifyMultipleLanguages."
   VolunteerInviteCode:
     Type: String
     Default: INDORE2026

@@ -271,6 +271,27 @@ export default function App() {
     showToast("Voice note uploaded! Transcribing & analyzing nearby pins...", "info");
   };
 
+  const handleSubmitSampleTranscript = async ({ transcript, lat, lng }) => {
+    setVoiceModalOpen(false);
+    setPickLocationMode(false);
+    showToast("Analyzing sample Hinglish clip with Amazon Bedrock…", "info");
+    try {
+      const data = await api.analyzeTranscript(volunteer, { transcript, lat, lng });
+      setReviewJob({
+        jobId: `sample_${Date.now()}`,
+        lat,
+        lng,
+        status: "ready",
+        transcript: data.transcript,
+        nearbyPins: data.nearbyPins || [],
+        aiResult: data.aiResult,
+      });
+      showToast("Voice clip understood! Review before saving.", "success");
+    } catch (err) {
+      showToast(err.message || "Could not analyze sample clip", "error");
+    }
+  };
+
   const handleGeneratePlan = async (input) => {
     setPlannerLoading(true);
     try {
@@ -590,6 +611,7 @@ export default function App() {
           }}
           onClose={() => setVoiceModalOpen(false)}
           onSubmitAudioJob={handleSubmitAudioJob}
+          onSubmitSampleTranscript={handleSubmitSampleTranscript}
         />
 
         {/* Context-Aware AI Review & Merge Modal */}
