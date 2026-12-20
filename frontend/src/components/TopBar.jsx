@@ -146,7 +146,7 @@ export default function TopBar({
         <button
           type="button"
           onClick={onOpenPlanner}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition ${
+          className={`hidden h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition sm:inline-flex ${
             plannerActive
               ? "bg-[#E89143] text-[#0C0E12]"
               : "bg-[#F4F1EA] text-[#0C0E12] hover:bg-[#E89143]"
